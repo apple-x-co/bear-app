@@ -6,9 +6,9 @@ namespace AppCore\Application\Admin;
 
 use AppCore\Domain\AccessControl\Access;
 use AppCore\Domain\AccessControl\Permission;
-use AppCore\Domain\Admin\Admin;
-use AppCore\Domain\Admin\AdminEmail;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
+use AppCore\Domain\Admin\NewAdmin;
+use AppCore\Domain\Admin\NewAdminEmail;
 use AppCore\Domain\AdminPermission\AdminPermission;
 use AppCore\Domain\AdminPermission\AdminPermissionRepositoryInterface;
 use AppCore\Domain\Hasher\PasswordHasherInterface;
@@ -20,8 +20,6 @@ use AppCore\Domain\UrlSignature\ExpiredSignatureException;
 use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
 use DateTimeImmutable;
 use Ray\Di\Di\Named;
-
-use function is_int;
 
 /** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
 final readonly class CreateAdminUseCase
@@ -49,27 +47,25 @@ final readonly class CreateAdminUseCase
             throw new ExpiredSignatureException();
         }
 
-        $admin = new Admin(
-            $inputData->username,
-            $this->passwordHasher->hash($inputData->password),
-            $inputData->displayName,
-            true,
-            [new AdminEmail($urlSignature->address, new DateTimeImmutable())],
+        $admin = $this->adminRepository->add(
+            new NewAdmin(
+                $inputData->username,
+                $this->passwordHasher->hash($inputData->password),
+                $inputData->displayName,
+                true,
+                [new NewAdminEmail($urlSignature->address, new DateTimeImmutable())],
+            ),
         );
-        $this->adminRepository->store($admin);
 
-        $adminId = $admin->getNewId();
-        if (is_int($adminId)) {
-            foreach (AdminPermission::DEFAULT_RESOURCE_NAMES as $resourceName) {
-                $this->adminPermissionRepository->store(
-                    new AdminPermission(
-                        $adminId,
-                        Access::Allow,
-                        $resourceName,
-                        Permission::Read,
-                    ),
-                );
-            }
+        foreach (AdminPermission::DEFAULT_RESOURCE_NAMES as $resourceName) {
+            $this->adminPermissionRepository->store(
+                new AdminPermission(
+                    $admin->id,
+                    Access::Allow,
+                    $resourceName,
+                    Permission::Read,
+                ),
+            );
         }
 
         $this->queueTransport->send(

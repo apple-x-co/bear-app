@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppCore\Application\Admin;
 
+use AppCore\Domain\Admin\AdminEmail;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
 
 final readonly class DeleteAdminEmailUseCase
@@ -18,8 +19,8 @@ final readonly class DeleteAdminEmailUseCase
         $admin = $this->adminRepository->findById($inputData->adminId);
 
         foreach ($admin->emails as $email) {
-            if ($email->id === $inputData->adminEmailId) {
-                $this->adminRepository->store($admin->removeEmail($email));
+            if ($email instanceof AdminEmail && $email->id === $inputData->adminEmailId) {
+                $this->adminRepository->update($admin->removeEmail($email));
 
                 break;
             }

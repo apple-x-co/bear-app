@@ -8,5 +8,8 @@ interface AdminRepositoryInterface
 {
     public function findById(int $id): Admin;
 
-    public function store(Admin $admin): void;
+    public function add(NewAdmin $newAdmin): Admin;
+
+    /** 同じインスタンスを 2 回渡さない（追加したメールをもう一度登録しようとして失敗する）。保存後も変更を続けるときは findById() で読み直す */
+    public function update(Admin $admin): void;
 }

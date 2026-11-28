@@ -7,6 +7,7 @@ namespace AppCore\Application\Admin;
 use AppCore\Domain\Admin\AdminEmail;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
 use AppCore\Domain\Admin\EmailUrlSignature;
+use AppCore\Domain\Admin\NewAdminEmail;
 use AppCore\Domain\LoggerInterface;
 use AppCore\Domain\Mail\Address;
 use AppCore\Domain\Mail\AddressInterface;
@@ -52,7 +53,7 @@ final readonly class VerifyAdminEmailUseCase
         $admin = $this->adminRepository->findById($inputData->adminId);
         $emailAddressMap = array_reduce(
             $admin->emails,
-            static function (array $carry, AdminEmail $item) {
+            static function (array $carry, AdminEmail|NewAdminEmail $item) {
                 $carry[$item->emailAddress] = $item;
 
                 return $carry;
@@ -63,7 +64,7 @@ final readonly class VerifyAdminEmailUseCase
             throw new WrongEmailVerifyException();
         }
 
-        $this->adminRepository->store($admin->markEmailAsVerified($emailUrlSignature->address));
+        $this->adminRepository->update($admin->markEmailAsVerified($emailUrlSignature->address));
 
         try {
             $this->transport->send(

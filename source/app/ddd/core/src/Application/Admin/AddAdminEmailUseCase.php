@@ -8,6 +8,7 @@ use AppCore\Attribute\AdminBaseUrl;
 use AppCore\Domain\Admin\AdminEmail;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
 use AppCore\Domain\Admin\EmailUrlSignature;
+use AppCore\Domain\Admin\NewAdminEmail;
 use AppCore\Domain\LoggerInterface;
 use AppCore\Domain\Mail\Address;
 use AppCore\Domain\Mail\AddressInterface;
@@ -45,8 +46,8 @@ final readonly class AddAdminEmailUseCase
     {
         $admin = $this->adminRepository->findById($inputData->adminId);
 
-        $admin = $admin->addEmail(new AdminEmail($inputData->emailAddress));
-        $this->adminRepository->store($admin);
+        $admin = $admin->addEmail(new NewAdminEmail($inputData->emailAddress));
+        $this->adminRepository->update($admin);
 
         $expiresAt = (new DateTimeImmutable())->modify('+10 minutes');
         $emailUrlSignature = new EmailUrlSignature(
@@ -75,7 +76,7 @@ final readonly class AddAdminEmailUseCase
         $notifyAddresses = array_values(
             array_reduce(
                 $admin->emails,
-                static function (array $carry, AdminEmail $item) {
+                static function (array $carry, AdminEmail|NewAdminEmail $item) {
                     if ($item->verifiedDate === null) {
                         return $carry;
                     }

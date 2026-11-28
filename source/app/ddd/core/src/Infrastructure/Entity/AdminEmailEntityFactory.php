@@ -8,6 +8,7 @@ use DateTimeImmutable;
 
 final class AdminEmailEntityFactory
 {
+    /** @param positive-int $id */
     public static function factory(
         int $id,
         int $adminId,

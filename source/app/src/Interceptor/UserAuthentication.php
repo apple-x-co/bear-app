@@ -141,7 +141,7 @@ final readonly class UserAuthentication implements MethodInterceptor
 
             $user = $this->userRepository->findByUsername($input->username);
             $user = $user->withLoggedIn(new DateTimeImmutable());
-            $this->userRepository->store($user);
+            $this->userRepository->update($user);
 
             $continue = $this->session->get('user_continue', '');
             $this->session->set('user_continue', '');

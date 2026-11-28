@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppCore\Infrastructure\Persistence;
 
+use AppCore\Domain\User\NewUser;
 use AppCore\Domain\User\User;
 use AppCore\Domain\User\UserNotFoundException;
 use AppCore\Domain\User\UserRepositoryInterface;
@@ -14,7 +15,6 @@ use DateTimeImmutable;
 use Override;
 
 use function array_map;
-use function assert;
 
 final readonly class UserRepository implements UserRepositoryInterface
 {
@@ -100,34 +100,30 @@ final readonly class UserRepository implements UserRepositoryInterface
     }
 
     #[Override]
-    public function store(User $user): void
-    {
-        $user->id === null ? $this->insert($user) : $this->update($user);
-    }
-
-    private function insert(User $user): void
+    public function add(NewUser $newUser): User
     {
         $array = $this->userCommand->add(
-            $user->uid,
-            $user->displayName,
-            $user->username,
-            $user->password,
-            $user->active ? 1 : 0,
-            $user->signupDate,
-            $user->leavedDate,
-            $user->purgeDate,
-            $user->lastLoggedInDate,
-            $user->createdDate,
-            $user->updatedDate,
+            $newUser->uid,
+            $newUser->displayName,
+            $newUser->username,
+            $newUser->password,
+            $newUser->active ? 1 : 0,
+            $newUser->signupDate,
+            null,
+            null,
+            null,
         );
 
-        $userId = $array['id'];
-        $user->setNewId($userId);
+        return $this->findById($array['id']);
     }
 
-    private function update(User $user): void
+    /** 変更するメソッドを通っていない（previous が null の）場合は書き込まない */
+    #[Override]
+    public function update(User $user): void
     {
-        assert($user->id !== null);
+        if ($user->previous === null) {
+            return;
+        }
 
         $this->userCommand->update(
             $user->id,
@@ -146,8 +142,6 @@ final readonly class UserRepository implements UserRepositoryInterface
     #[Override]
     public function delete(User $user): void
     {
-        assert($user->id !== null);
-
         $this->userCommand->delete($user->id);
     }
 }
