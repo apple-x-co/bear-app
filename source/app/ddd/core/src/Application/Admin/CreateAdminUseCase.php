@@ -6,6 +6,8 @@ namespace AppCore\Application\Admin;
 
 use AppCore\Domain\AccessControl\Access;
 use AppCore\Domain\AccessControl\Permission;
+use AppCore\Domain\Admin\AdminEmailAddressCheckerInterface;
+use AppCore\Domain\Admin\AdminEmailAlreadyExistsException;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
 use AppCore\Domain\Admin\NewAdmin;
 use AppCore\Domain\Admin\NewAdminEmail;
@@ -28,6 +30,7 @@ final readonly class CreateAdminUseCase
     public function __construct(
         #[Named('admin')]
         private AddressInterface $adminAddress,
+        private AdminEmailAddressCheckerInterface $adminEmailAddressChecker,
         private AdminPermissionRepositoryInterface $adminPermissionRepository,
         private AdminRepositoryInterface $adminRepository,
         private PasswordHasherInterface $passwordHasher,
@@ -39,12 +42,17 @@ final readonly class CreateAdminUseCase
     ) {
     }
 
+    /** @throws AdminEmailAlreadyExistsException 登録コードを送ったあとに、別の管理者が同じアドレスを使い始めた. */
     public function execute(CreateAdminInputData $inputData): void
     {
         $urlSignature = $this->urlSignatureEncrypter->decrypt($inputData->signature);
         $now = new DateTimeImmutable();
         if ($urlSignature->expiresDate < $now) {
             throw new ExpiredSignatureException();
+        }
+
+        if ($this->adminEmailAddressChecker->exists($urlSignature->address)) {
+            throw new AdminEmailAlreadyExistsException($urlSignature->address);
         }
 
         $admin = $this->adminRepository->add(

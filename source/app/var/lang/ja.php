@@ -16,6 +16,7 @@ return [
     'admin.password.updated' => 'パスワードを更新しました',
     'admin.reset_password.decrypt_error' => 'パスワードリセット時にエラーが発生しました',
     'admin.sign_up.decrypt_error' => 'アカウント作成時にエラーが発生しました',
+    'admin.sign_up.email_already_exists' => 'このEメールアドレスはすでに登録されています',
     // ◆◆◆ common ◆◆◆
     'common_app_name' => 'bear-app (ja)',
     // ◆◆◆ email ◆◆◆
