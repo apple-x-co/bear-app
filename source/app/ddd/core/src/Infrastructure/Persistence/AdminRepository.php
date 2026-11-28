@@ -8,6 +8,8 @@ use AppCore\Domain\Admin\Admin;
 use AppCore\Domain\Admin\AdminEmail;
 use AppCore\Domain\Admin\AdminNotFoundException;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
+use AppCore\Domain\Admin\NewAdmin;
+use AppCore\Domain\Admin\NewAdminEmail;
 use AppCore\Infrastructure\Entity\AdminEmailEntity;
 use AppCore\Infrastructure\Entity\AdminEntity;
 use AppCore\Infrastructure\Query\AdminCommandInterface;
@@ -56,7 +58,6 @@ final readonly class AdminRepository implements AdminRepositoryInterface
                 static function (array $carry, AdminEmailEntity $item) {
                     $carry[] = AdminEmail::reconstruct(
                         $item->id,
-                        $item->adminId,
                         $item->emailAddress,
                         $item->verifiedDate,
                         $item->createdDate,
@@ -82,41 +83,52 @@ final readonly class AdminRepository implements AdminRepositoryInterface
     }
 
     #[Override]
-    public function store(Admin $admin): void
-    {
-        $admin->id === null ? $this->insert($admin) : $this->update($admin);
-    }
-
-    private function insert(Admin $admin): void
+    public function add(NewAdmin $newAdmin): Admin
     {
         $array = $this->adminCommand->add(
-            $admin->username,
-            $admin->password,
-            $admin->displayName,
-            $admin->active ? 1 : 0,
+            $newAdmin->username,
+            $newAdmin->password,
+            $newAdmin->displayName,
+            $newAdmin->active ? 1 : 0,
         );
 
         $adminId = $array['id'];
 
-        foreach ($admin->emails as $email) {
-            $array = $this->adminEmailCommand->add(
-                $adminId,
-                $email->emailAddress,
-            );
-
-            if (! ($email->verifiedDate instanceof DateTimeImmutable)) {
-                continue;
-            }
-
-            $this->adminEmailCommand->verified($array['id'], $email->verifiedDate);
+        foreach ($newAdmin->emails as $email) {
+            $this->addEmail($adminId, $email);
         }
 
-        $admin->setNewId($adminId);
+        return $this->findById($adminId);
     }
 
-    private function update(Admin $admin): void
+    /**
+     * 読み込んだときの状態（previous）と比べて、変わった分だけ書き込む
+     *
+     * - previous が null: 変更なしとして何もしない
+     * - admins: username / displayName / active のどれかが変わったときだけ更新
+     * - NewAdminEmail: 追加
+     * - AdminEmail: 未確認から確認済みになったものだけ更新
+     * - previous にあって今はない AdminEmail: 削除
+     */
+    #[Override]
+    public function update(Admin $admin): void
     {
-        if ($admin->id === null) {
+        $previous = $admin->previous;
+        if ($previous === null) {
+            return;
+        }
+
+        $this->updateAdmin($admin, $previous);
+        $this->updateEmails($admin, $previous);
+    }
+
+    private function updateAdmin(Admin $admin, Admin $previous): void
+    {
+        if (
+            $admin->username === $previous->username
+            && $admin->displayName === $previous->displayName
+            && $admin->active === $previous->active
+        ) {
             return;
         }
 
@@ -126,28 +138,49 @@ final readonly class AdminRepository implements AdminRepositoryInterface
             $admin->displayName,
             $admin->active ? 1 : 0,
         );
+    }
+
+    private function updateEmails(Admin $admin, Admin $previous): void
+    {
+        $previousEmails = [];
+        foreach ($previous->emails as $email) {
+            if (! ($email instanceof AdminEmail)) {
+                continue;
+            }
+
+            $previousEmails[$email->id] = $email;
+        }
 
         foreach ($admin->emails as $email) {
-            if ($email->id === null) {
-                $this->adminEmailCommand->add(
-                    $admin->id,
-                    $email->emailAddress,
-                );
+            if ($email instanceof NewAdminEmail) {
+                $this->addEmail($admin->id, $email);
 
                 continue;
             }
 
-            if ($email->isRemoval()) {
-                $this->adminEmailCommand->delete($email->id);
+            $before = $previousEmails[$email->id] ?? null;
+            unset($previousEmails[$email->id]);
 
-                continue;
-            }
-
-            if (! ($email->verifiedDate instanceof DateTimeImmutable)) {
+            if ($before === null || $before->verifiedDate !== null || $email->verifiedDate === null) {
                 continue;
             }
 
             $this->adminEmailCommand->verified($email->id, $email->verifiedDate);
         }
+
+        foreach ($previousEmails as $before) {
+            $this->adminEmailCommand->delete($before->id);
+        }
+    }
+
+    private function addEmail(int $adminId, NewAdminEmail $email): void
+    {
+        $array = $this->adminEmailCommand->add($adminId, $email->emailAddress);
+
+        if (! ($email->verifiedDate instanceof DateTimeImmutable)) {
+            return;
+        }
+
+        $this->adminEmailCommand->verified($array['id'], $email->verifiedDate);
     }
 }

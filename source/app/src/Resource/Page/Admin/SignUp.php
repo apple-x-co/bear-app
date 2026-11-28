@@ -8,7 +8,9 @@ use AppCore\Application\Admin\CreateAdminInputData;
 use AppCore\Application\Admin\CreateAdminUseCase;
 use AppCore\Application\Admin\VerifyUrlSignatureInputData;
 use AppCore\Application\Admin\VerifyUrlSignatureUseCase;
+use AppCore\Domain\Admin\AdminEmailAlreadyExistsException;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
+use AppCore\Domain\UrlSignature\ExpiredSignatureException;
 use BEAR\RepositoryModule\Annotation\NoHttpCache;
 use BEAR\Resource\NullRenderer;
 use Koriym\HttpConstants\ResponseHeader;
@@ -51,20 +53,10 @@ class SignUp extends BaseAdminPage
             $this->verifyUrlSignatureUseCase->execute(
                 new VerifyUrlSignatureInputData($signature),
             );
+        } catch (ExpiredSignatureException) {
+            return $this->redirectToError('admin.sign_up.expired');
         } catch (Throwable) {
-            $this->context->setSessionValue('error:message', 'admin.sign_up.decrypt_error');
-            $this->context->setSessionValue('error:returnName', 'Join');
-            $this->context->setSessionValue(
-                'error:returnUrl',
-                (string) $this->adminUriBuilder->build('/join'),
-            );
-            $this->renderer = new NullRenderer();
-            $this->code = StatusCode::SEE_OTHER;
-            $this->headers = [
-                ResponseHeader::LOCATION => (string) $this->adminUriBuilder->build('/error'),
-            ];
-
-            return $this;
+            return $this->redirectToError('admin.sign_up.decrypt_error');
         }
 
         assert($this->form instanceof ExtendedForm);
@@ -79,14 +71,20 @@ class SignUp extends BaseAdminPage
         #[Input]
         SignUpInput $input,
     ): static {
-        $this->createAdminUseCase->execute(
-            new CreateAdminInputData(
-                $input->username,
-                $input->displayName,
-                $input->password,
-                $input->signature,
-            ),
-        );
+        try {
+            $this->createAdminUseCase->execute(
+                new CreateAdminInputData(
+                    $input->username,
+                    $input->displayName,
+                    $input->password,
+                    $input->signature,
+                ),
+            );
+        } catch (ExpiredSignatureException) {
+            return $this->redirectToError('admin.sign_up.expired');
+        } catch (AdminEmailAlreadyExistsException) {
+            return $this->redirectToError('admin.sign_up.email_already_exists');
+        }
 
         $this->renderer = new NullRenderer();
         $this->code = StatusCode::SEE_OTHER;
@@ -99,6 +97,24 @@ class SignUp extends BaseAdminPage
 
     public function onPostValidationFailed(): static
     {
+        return $this;
+    }
+
+    /** エラー画面に移動する。エラー画面からは Join に戻れる */
+    private function redirectToError(string $message): static
+    {
+        $this->context->setSessionValue('error:message', $message);
+        $this->context->setSessionValue('error:returnName', 'Join');
+        $this->context->setSessionValue(
+            'error:returnUrl',
+            (string) $this->adminUriBuilder->build('/join'),
+        );
+        $this->renderer = new NullRenderer();
+        $this->code = StatusCode::SEE_OTHER;
+        $this->headers = [
+            ResponseHeader::LOCATION => (string) $this->adminUriBuilder->build('/error'),
+        ];
+
         return $this;
     }
 }

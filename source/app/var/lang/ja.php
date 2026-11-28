@@ -8,12 +8,16 @@ declare(strict_types=1);
 
 return [
     // ◆◆◆ admin ◆◆◆
+    'admin.email.already_exists' => 'このEメールアドレスはすでに登録されています',
     'admin.email.created' => 'Eメールアドレス宛てにメールを送信しました',
-    'admin.email.verified' => 'Eメールアドレスを確認しました',
     'admin.email.deleted' => 'Eメールアドレスを削除しました',
+    'admin.email.last_verified' => '確認済みのEメールアドレスが1件だけのため削除できません',
+    'admin.email.verified' => 'Eメールアドレスを確認しました',
     'admin.password.updated' => 'パスワードを更新しました',
     'admin.reset_password.decrypt_error' => 'パスワードリセット時にエラーが発生しました',
     'admin.sign_up.decrypt_error' => 'アカウント作成時にエラーが発生しました',
+    'admin.sign_up.email_already_exists' => 'このEメールアドレスはすでに登録されています',
+    'admin.sign_up.expired' => '有効期限が切れました。もう一度やり直してください',
     // ◆◆◆ common ◆◆◆
     'common_app_name' => 'bear-app (ja)',
     // ◆◆◆ email ◆◆◆

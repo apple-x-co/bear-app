@@ -6,45 +6,47 @@ namespace AppCore\Domain\Admin;
 
 use DateTimeImmutable;
 
-use function array_reduce;
+use function array_any;
+use function array_filter;
+use function array_map;
 use function array_values;
 
 final class Admin
 {
-    /** @var positive-int|null */
-    private int|null $newId = null;
-
     /**
-     * @param list<AdminEmail>  $emails
-     * @param positive-int|null $id
+     * @param positive-int                   $id
+     * @param list<AdminEmail|NewAdminEmail> $emails
+     * @param self|null                      $previous 読み込んだときの状態。変更するメソッドを呼ぶと入り、リポジトリが差分更新に使う
      */
     public function __construct(
+        public readonly int $id,
         public readonly string $username,
         public readonly string $password,
         public readonly string $displayName,
         public readonly bool $active,
         public readonly array $emails,
-        public readonly DateTimeImmutable|null $createdDate = null,
-        public readonly DateTimeImmutable|null $updatedDate = null,
-        public readonly int|null $id = null,
+        public readonly DateTimeImmutable $createdDate,
+        public readonly DateTimeImmutable $updatedDate,
+        public readonly self|null $previous = null,
     ) {
     }
 
     /**
-     * @param positive-int|null $id
-     * @param list<AdminEmail>  $emails
+     * @param positive-int     $id
+     * @param list<AdminEmail> $emails
      */
     public static function reconstruct(
-        int|null $id,
+        int $id,
         string $username,
         string $password,
         string $displayName,
         bool $active,
         array $emails,
-        DateTimeImmutable|null $createdDate,
-        DateTimeImmutable|null $updatedDate,
+        DateTimeImmutable $createdDate,
+        DateTimeImmutable $updatedDate,
     ): self {
         return new self(
+            $id,
             $username,
             $password,
             $displayName,
@@ -52,103 +54,79 @@ final class Admin
             $emails,
             $createdDate,
             $updatedDate,
-            $id,
         );
     }
 
     public function markEmailAsVerified(string $emailAddress): self
     {
-        $emails = array_values(
-            array_reduce(
-                $this->emails,
-                static function (array $carry, AdminEmail $item) use ($emailAddress) {
-                    $carry[] = $item->emailAddress === $emailAddress ? $item->verified() : clone $item;
-
-                    return $carry;
-                },
-                [],
-            ),
+        $emails = array_map(
+            static fn (AdminEmail|NewAdminEmail $item): AdminEmail|NewAdminEmail => $item->emailAddress === $emailAddress ? $item->verified() : $item,
+            $this->emails,
         );
 
         return new self(
+            $this->id,
             $this->username,
             $this->password,
             $this->displayName,
             $this->active,
             $emails,
-            $this->createdDate === null ? null : clone $this->createdDate,
-            $this->updatedDate === null ? null : clone $this->updatedDate,
-            $this->id,
+            clone $this->createdDate,
+            clone $this->updatedDate,
+            $this->previous ?? $this,
         );
     }
 
-    public function addEmail(AdminEmail $adminEmail): self
+    /** @throws AdminEmailAlreadyExistsException */
+    public function addEmail(NewAdminEmail $adminEmail): self
     {
-        $emails = array_values(
-            array_reduce(
-                $this->emails,
-                static function (array $carry, AdminEmail $item) {
-                    $carry[] = clone $item;
-
-                    return $carry;
-                },
-                [],
-            ),
-        );
-        $emails[] = $adminEmail;
+        foreach ($this->emails as $email) {
+            if ($email->emailAddress === $adminEmail->emailAddress) {
+                throw new AdminEmailAlreadyExistsException($adminEmail->emailAddress);
+            }
+        }
 
         return new self(
+            $this->id,
             $this->username,
             $this->password,
             $this->displayName,
             $this->active,
-            $emails,
-            $this->createdDate === null ? null : clone $this->createdDate,
-            $this->updatedDate === null ? null : clone $this->updatedDate,
-            $this->id,
+            [...$this->emails, $adminEmail],
+            clone $this->createdDate,
+            clone $this->updatedDate,
+            $this->previous ?? $this,
         );
     }
 
+    /** @throws VerifiedAdminEmailRequiredException */
     public function removeEmail(AdminEmail $adminEmail): self
     {
         $emails = array_values(
-            array_reduce(
+            array_filter(
                 $this->emails,
-                static function (array $carry, AdminEmail $item) use ($adminEmail) {
-                    $clone = clone $item;
-                    if ($clone->id !== null && $clone->id === $adminEmail->id) {
-                        $clone->setRemoval(true);
-                    }
-
-                    $carry[] = $clone;
-
-                    return $carry;
-                },
-                [],
+                static fn (AdminEmail|NewAdminEmail $item): bool => ! ($item instanceof AdminEmail && $item->id === $adminEmail->id),
             ),
         );
 
+        $hasVerifiedEmail = array_any(
+            $emails,
+            static fn (AdminEmail|NewAdminEmail $item): bool => $item->verifiedDate !== null,
+        );
+        if ($adminEmail->verifiedDate !== null && ! $hasVerifiedEmail) {
+            throw new VerifiedAdminEmailRequiredException($adminEmail->emailAddress);
+        }
+
         return new self(
+            $this->id,
             $this->username,
             $this->password,
             $this->displayName,
             $this->active,
             $emails,
-            $this->createdDate === null ? null : clone $this->createdDate,
-            $this->updatedDate === null ? null : clone $this->updatedDate,
-            $this->id,
+            clone $this->createdDate,
+            clone $this->updatedDate,
+            $this->previous ?? $this,
         );
-    }
-
-    /** @return positive-int|null */
-    public function getNewId(): int|null
-    {
-        return $this->newId;
-    }
-
-    /** @param positive-int|null $newId */
-    public function setNewId(int|null $newId): void
-    {
-        $this->newId = $newId;
     }
 }

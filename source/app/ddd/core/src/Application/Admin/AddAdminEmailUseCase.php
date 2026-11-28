@@ -6,8 +6,11 @@ namespace AppCore\Application\Admin;
 
 use AppCore\Attribute\AdminBaseUrl;
 use AppCore\Domain\Admin\AdminEmail;
+use AppCore\Domain\Admin\AdminEmailAddressCheckerInterface;
+use AppCore\Domain\Admin\AdminEmailAlreadyExistsException;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
 use AppCore\Domain\Admin\EmailUrlSignature;
+use AppCore\Domain\Admin\NewAdminEmail;
 use AppCore\Domain\LoggerInterface;
 use AppCore\Domain\Mail\Address;
 use AppCore\Domain\Mail\AddressInterface;
@@ -31,6 +34,7 @@ final readonly class AddAdminEmailUseCase
         private AddressInterface $adminAddress,
         #[AdminBaseUrl]
         private string $adminBaseUrl,
+        private AdminEmailAddressCheckerInterface $adminEmailAddressChecker,
         private AdminRepositoryInterface $adminRepository,
         #[Named('admin')]
         private LoggerInterface $logger,
@@ -41,12 +45,17 @@ final readonly class AddAdminEmailUseCase
     ) {
     }
 
+    /** @throws AdminEmailAlreadyExistsException いずれかの管理者（自分も含む）がすでに使っている. */
     public function execute(AddAdminEmailInputData $inputData): void
     {
+        if ($this->adminEmailAddressChecker->exists($inputData->emailAddress)) {
+            throw new AdminEmailAlreadyExistsException($inputData->emailAddress);
+        }
+
         $admin = $this->adminRepository->findById($inputData->adminId);
 
-        $admin = $admin->addEmail(new AdminEmail($inputData->emailAddress));
-        $this->adminRepository->store($admin);
+        $admin = $admin->addEmail(new NewAdminEmail($inputData->emailAddress));
+        $this->adminRepository->update($admin);
 
         $expiresAt = (new DateTimeImmutable())->modify('+10 minutes');
         $emailUrlSignature = new EmailUrlSignature(
@@ -75,7 +84,7 @@ final readonly class AddAdminEmailUseCase
         $notifyAddresses = array_values(
             array_reduce(
                 $admin->emails,
-                static function (array $carry, AdminEmail $item) {
+                static function (array $carry, AdminEmail|NewAdminEmail $item) {
                     if ($item->verifiedDate === null) {
                         return $carry;
                     }

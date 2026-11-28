@@ -8,6 +8,7 @@ use DateTimeImmutable;
 
 final readonly class AdminEmailEntity
 {
+    /** @param positive-int $id */
     public function __construct(
         public int $id,
         public int $adminId,

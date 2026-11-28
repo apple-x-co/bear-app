@@ -19,6 +19,7 @@ use AppCore\Attribute\LangOverrideDir;
 use AppCore\Attribute\PublicBaseUrl;
 use AppCore\Attribute\PublicStaticBaseUrl;
 use AppCore\Attribute\ServiceName;
+use AppCore\Domain\Admin\AdminEmailAddressCheckerInterface;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
 use AppCore\Domain\AdminPermission\AdminPermissionRepositoryInterface;
 use AppCore\Domain\Document\DocumentReaderInterface;
@@ -50,6 +51,7 @@ use AppCore\Infrastructure\Persistence\AdminPermissionRepository;
 use AppCore\Infrastructure\Persistence\AdminRepository;
 use AppCore\Infrastructure\Persistence\ThrottleRepository;
 use AppCore\Infrastructure\Persistence\UserRepository;
+use AppCore\Infrastructure\Shared\AdminEmailAddressChecker;
 use AppCore\Infrastructure\Shared\AdminLogger;
 use AppCore\Infrastructure\Shared\CdnProvider;
 use AppCore\Infrastructure\Shared\ClientIpResolver;
@@ -209,6 +211,7 @@ final class BaseModule extends AbstractModule
 
     private function repository(): void
     {
+        $this->bind(AdminEmailAddressCheckerInterface::class)->to(AdminEmailAddressChecker::class)->in(Scope::SINGLETON);
         $this->bind(AdminPermissionRepositoryInterface::class)->to(AdminPermissionRepository::class)->in(Scope::SINGLETON);
         $this->bind(AdminRepositoryInterface::class)->to(AdminRepository::class)->in(Scope::SINGLETON);
         $this->bind(ThrottleRepositoryInterface::class)->to(ThrottleRepository::class)->in(Scope::SINGLETON);

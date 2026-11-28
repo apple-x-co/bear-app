@@ -22,7 +22,9 @@ interface UserRepositoryInterface
     /** @return list<User> */
     public function findByExpired(DateTimeImmutable $dateTime): array;
 
-    public function store(User $user): void;
+    public function add(NewUser $newUser): User;
+
+    public function update(User $user): void;
 
     public function delete(User $user): void;
 }
