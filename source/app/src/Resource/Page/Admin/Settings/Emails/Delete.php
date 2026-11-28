@@ -21,7 +21,10 @@ use MyVendor\MyProject\Resource\Page\BaseAdminPage;
 use Ray\AuraSqlModule\Annotation\Transactional;
 use Ray\InputQuery\Attribute\Input;
 
-/** @psalm-suppress ClassMustBeFinal BEAR.Sunday の AOP がリソースを継承して織り込むため final にしない */
+/**
+ * @psalm-suppress ClassMustBeFinal BEAR.Sunday の AOP がリソースを継承して織り込むため final にしない
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 class Delete extends BaseAdminPage
 {
     /** @SuppressWarnings("PHPMD.LongVariable") */
