@@ -42,18 +42,21 @@ final readonly class ForgotAdminPasswordUseCase
         $expiresAt = (new DateTimeImmutable())->modify('+10 minutes');
         $code = $this->secureRandom->randomNumbers(12);
 
+        // 登録されていないアドレスにはメールを送らない。それ以外は同じ処理にして、画面の動きから登録状況が分からないようにする
         $adminEntity = $this->adminQuery->itemByEmailAddress($inputData->emailAddress);
-        $this->transport->send(
-            (new Email())
-                ->setFrom($this->adminAddress)
-                ->setTo([new Address($inputData->emailAddress)])
-                ->setTemplateId('admin_password_forgot')
-                ->setTemplateVars([
-                    'displayName' => $adminEntity?->displayName,
-                    'expiresAt' => $expiresAt,
-                    'code' => $code,
-                ]),
-        );
+        if ($adminEntity !== null) {
+            $this->transport->send(
+                (new Email())
+                    ->setFrom($this->adminAddress)
+                    ->setTo([new Address($inputData->emailAddress)])
+                    ->setTemplateId('admin_password_forgot')
+                    ->setTemplateVars([
+                        'displayName' => $adminEntity->displayName,
+                        'expiresAt' => $expiresAt,
+                        'code' => $code,
+                    ]),
+            );
+        }
 
         $urlSignature = new UrlSignature(
             $expiresAt,

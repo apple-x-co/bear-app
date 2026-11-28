@@ -4,25 +4,18 @@ declare(strict_types=1);
 
 namespace MyVendor\MyProject\Form\Admin;
 
-use AppCore\Domain\Admin\AdminEmailAddressCheckerInterface;
 use MyVendor\MyProject\Form\ExtendedForm;
 use Override;
-use Ray\Di\Di\Inject;
 use Ray\WebFormModule\SetAntiCsrfTrait;
-use stdClass;
 
-/** @psalm-suppress PropertyNotSetInConstructor */
+/**
+ * 登録済みのアドレスかどうかはここで確かめない（入力エラーの有無で登録状況が分かってしまうため）
+ *
+ * @psalm-suppress PropertyNotSetInConstructor
+ */
 final class AdminForgotPasswordForm extends ExtendedForm
 {
     use SetAntiCsrfTrait;
-
-    private AdminEmailAddressCheckerInterface $emailChecker;
-
-    #[Inject]
-    public function setEmailChecker(AdminEmailAddressCheckerInterface $emailChecker): void
-    {
-        $this->emailChecker = $emailChecker;
-    }
 
     #[Override]
     public function init(): void
@@ -37,11 +30,6 @@ final class AdminForgotPasswordForm extends ExtendedForm
                  'title' => '有効なメールアドレスを入力してください',
              ]);
         $this->filter->validate('emailAddress')->is('email');
-        /** @psalm-suppress TooManyArguments */
-        $this->filter->validate('emailAddress')
-            ->is('callback', function (stdClass $subject, string $field) {
-                return $this->emailChecker->exists($subject->$field);
-            });
         $this->filter->useFieldMessage('emailAddress', '有効なメールアドレスを入力してください');
 
         /** @psalm-suppress UndefinedMethod */
