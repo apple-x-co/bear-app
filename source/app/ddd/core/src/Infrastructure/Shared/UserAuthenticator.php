@@ -124,10 +124,6 @@ final readonly class UserAuthenticator implements UserAuthenticatorInterface
         }
     }
 
-    /**
-     * LoginService に `remember` を渡すと、PdoAdapter が `remember` まで SQL にバインドして失敗する（aura/auth 7.0.0）。
-     * そのためログインのあとで RememberService::remember() を直接呼ぶ
-     */
     #[Override]
     public function rememberLogin(
         string $username,
@@ -139,8 +135,7 @@ final readonly class UserAuthenticator implements UserAuthenticatorInterface
             $auth = $this->authFactory->newInstance();
             $rememberService = $this->getRememberService($pdo);
             $loginService = $this->authFactory->newLoginService($this->getAdapter($pdo), $rememberService);
-            $loginService->login($auth, ['username' => $username, 'password' => $password]);
-            $rememberService->remember($auth);
+            $loginService->login($auth, ['username' => $username, 'password' => $password, 'remember' => true]);
         } catch (PDOException $e) {
             throw new AuthStorageException('Failed to access the authentication storage', 0, $e);
         }
