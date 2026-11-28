@@ -9,6 +9,7 @@ use AppCore\Application\Admin\AddAdminEmailUseCase;
 use AppCore\Application\Admin\GetAdminInputData;
 use AppCore\Application\Admin\GetAdminUseCase;
 use AppCore\Domain\AccessControl\Permission;
+use AppCore\Domain\Admin\AdminEmailAlreadyExistsException;
 use AppCore\Domain\Auth\AdminAuthenticatorInterface;
 use AppCore\Domain\Language\LanguageInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
@@ -76,18 +77,25 @@ class Emails extends BaseAdminPage
             return $this;
         }
 
-        $this->addAdminEmailUseCase->execute(
-            new AddAdminEmailInputData(
-                $adminId,
-                $input->emailAddress,
-            ),
-        );
-
         $this->renderer = new NullRenderer();
         $this->code = StatusCode::SEE_OTHER;
         $this->headers = [
             ResponseHeader::LOCATION => (string) $this->adminUriBuilder->build('/settings/index'),
         ]; // 注意：フォームがある画面に戻るとフラッシュメッセージが表示されない
+
+        try {
+            $this->addAdminEmailUseCase->execute(
+                new AddAdminEmailInputData(
+                    $adminId,
+                    $input->emailAddress,
+                ),
+            );
+        } catch (AdminEmailAlreadyExistsException) {
+            $this->context->setFlashMessage($this->language->get('admin.email.already_exists'));
+
+            return $this;
+        }
+
         $this->context->setFlashMessage($this->language->get('admin.email.created'));
 
         return $this;

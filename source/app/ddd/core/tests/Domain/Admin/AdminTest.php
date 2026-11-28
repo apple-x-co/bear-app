@@ -35,6 +35,35 @@ class AdminTest extends TestCase
         $this->assertSame([$otherEmail], $admin->emails);
     }
 
+    public function testAddEmailThrowsWhenAlreadyExists(): void
+    {
+        $admin = $this->createAdmin([
+            new AdminEmail(1, 'test@example.com', null, new DateTimeImmutable(), new DateTimeImmutable()),
+        ]);
+
+        $this->expectException(AdminEmailAlreadyExistsException::class);
+        $admin->addEmail(new NewAdminEmail('test@example.com'));
+    }
+
+    public function testRemoveEmailThrowsWhenLastVerified(): void
+    {
+        $verifiedEmail = new AdminEmail(1, 'test@example.com', new DateTimeImmutable(), new DateTimeImmutable(), new DateTimeImmutable());
+        $unverifiedEmail = new AdminEmail(2, 'other@example.com', null, new DateTimeImmutable(), new DateTimeImmutable());
+        $admin = $this->createAdmin([$verifiedEmail, $unverifiedEmail]);
+
+        $this->expectException(VerifiedAdminEmailRequiredException::class);
+        $admin->removeEmail($verifiedEmail);
+    }
+
+    public function testRemoveEmailAllowsUnverifiedWhenNoOtherVerified(): void
+    {
+        $verifiedEmail = new AdminEmail(1, 'test@example.com', new DateTimeImmutable(), new DateTimeImmutable(), new DateTimeImmutable());
+        $unverifiedEmail = new AdminEmail(2, 'other@example.com', null, new DateTimeImmutable(), new DateTimeImmutable());
+        $admin = $this->createAdmin([$verifiedEmail, $unverifiedEmail])->removeEmail($unverifiedEmail);
+
+        $this->assertSame([$verifiedEmail], $admin->emails);
+    }
+
     public function testPreviousKeepsLoadedState(): void
     {
         $adminEmail = new AdminEmail(1, 'test@example.com', null, new DateTimeImmutable(), new DateTimeImmutable());

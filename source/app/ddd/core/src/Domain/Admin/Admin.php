@@ -6,6 +6,7 @@ namespace AppCore\Domain\Admin;
 
 use DateTimeImmutable;
 
+use function array_any;
 use function array_filter;
 use function array_map;
 use function array_values;
@@ -76,8 +77,15 @@ final class Admin
         );
     }
 
+    /** @throws AdminEmailAlreadyExistsException */
     public function addEmail(NewAdminEmail $adminEmail): self
     {
+        foreach ($this->emails as $email) {
+            if ($email->emailAddress === $adminEmail->emailAddress) {
+                throw new AdminEmailAlreadyExistsException($adminEmail->emailAddress);
+            }
+        }
+
         return new self(
             $this->id,
             $this->username,
@@ -91,6 +99,7 @@ final class Admin
         );
     }
 
+    /** @throws VerifiedAdminEmailRequiredException */
     public function removeEmail(AdminEmail $adminEmail): self
     {
         $emails = array_values(
@@ -99,6 +108,14 @@ final class Admin
                 static fn (AdminEmail|NewAdminEmail $item): bool => ! ($item instanceof AdminEmail && $item->id === $adminEmail->id),
             ),
         );
+
+        $hasVerifiedEmail = array_any(
+            $emails,
+            static fn (AdminEmail|NewAdminEmail $item): bool => $item->verifiedDate !== null,
+        );
+        if ($adminEmail->verifiedDate !== null && ! $hasVerifiedEmail) {
+            throw new VerifiedAdminEmailRequiredException($adminEmail->emailAddress);
+        }
 
         return new self(
             $this->id,
