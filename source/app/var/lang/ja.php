@@ -17,6 +17,7 @@ return [
     'admin.reset_password.decrypt_error' => 'パスワードリセット時にエラーが発生しました',
     'admin.sign_up.decrypt_error' => 'アカウント作成時にエラーが発生しました',
     'admin.sign_up.email_already_exists' => 'このEメールアドレスはすでに登録されています',
+    'admin.sign_up.expired' => '有効期限が切れました。もう一度やり直してください',
     // ◆◆◆ common ◆◆◆
     'common_app_name' => 'bear-app (ja)',
     // ◆◆◆ email ◆◆◆
