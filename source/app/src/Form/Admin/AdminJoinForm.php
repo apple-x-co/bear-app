@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace MyVendor\MyProject\Form\Admin;
 
-use AppCore\Infrastructure\Query\AdminQueryInterface;
+use AppCore\Domain\Admin\AdminEmailAddressCheckerInterface;
 use MyVendor\MyProject\Form\ExtendedForm;
 use Override;
 use Ray\Di\Di\Inject;
@@ -16,12 +16,12 @@ final class AdminJoinForm extends ExtendedForm
 {
     use SetAntiCsrfTrait;
 
-    private AdminQueryInterface $adminQuery;
+    private AdminEmailAddressCheckerInterface $emailChecker;
 
     #[Inject]
-    public function setAdminQuery(AdminQueryInterface $adminQuery): void
+    public function setEmailChecker(AdminEmailAddressCheckerInterface $emailChecker): void
     {
-        $this->adminQuery = $adminQuery;
+        $this->emailChecker = $emailChecker;
     }
 
     #[Override]
@@ -40,7 +40,7 @@ final class AdminJoinForm extends ExtendedForm
         /** @psalm-suppress TooManyArguments */
         $this->filter->validate('emailAddress')
             ->is('callback', function (stdClass $subject, string $field) {
-                return $this->adminQuery->itemByEmailAddress($subject->$field) === null;
+                return ! $this->emailChecker->exists($subject->$field);
             });
         $this->filter->useFieldMessage('emailAddress', '有効なメールアドレスを入力してください');
 
