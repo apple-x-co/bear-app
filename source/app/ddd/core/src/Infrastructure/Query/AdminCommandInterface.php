@@ -6,11 +6,11 @@ namespace AppCore\Infrastructure\Query;
 
 use DateTimeInterface;
 use Ray\MediaQuery\Annotation\DbQuery;
+use Ray\MediaQuery\Result\InsertedRow;
 
 interface AdminCommandInterface
 {
-    /** @return array{id: positive-int} */
-    #[DbQuery('admins/admin_add', 'row')]
+    #[DbQuery('admins/admin_add')]
     public function add(
         string $username,
         string $password,
@@ -18,7 +18,7 @@ interface AdminCommandInterface
         int $active,
         DateTimeInterface|null $createdDate = null,
         DateTimeInterface|null $updatedDate = null,
-    ): array;
+    ): InsertedRow;
 
     #[DbQuery('admins/admin_update')]
     public function update(

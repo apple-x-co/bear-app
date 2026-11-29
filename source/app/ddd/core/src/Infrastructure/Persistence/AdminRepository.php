@@ -10,6 +10,7 @@ use AppCore\Domain\Admin\AdminNotFoundException;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
 use AppCore\Domain\Admin\NewAdmin;
 use AppCore\Domain\Admin\NewAdminEmail;
+use AppCore\Exception\RuntimeException;
 use AppCore\Infrastructure\Entity\AdminEmailEntity;
 use AppCore\Infrastructure\Entity\AdminEntity;
 use AppCore\Infrastructure\Query\AdminCommandInterface;
@@ -19,8 +20,8 @@ use AppCore\Infrastructure\Query\AdminQueryInterface;
 use DateTimeImmutable;
 use Override;
 
-use function array_reduce;
-use function array_values;
+use function array_map;
+use function ctype_digit;
 
 final readonly class AdminRepository implements AdminRepositoryInterface
 {
@@ -52,22 +53,15 @@ final readonly class AdminRepository implements AdminRepositoryInterface
      */
     private function entityToModel(AdminEntity $adminEntity, array $adminEmailEntities): Admin
     {
-        $adminEmails = array_values(
-            array_reduce(
-                $adminEmailEntities,
-                static function (array $carry, AdminEmailEntity $item) {
-                    $carry[] = AdminEmail::reconstruct(
-                        $item->id,
-                        $item->emailAddress,
-                        $item->verifiedDate,
-                        $item->createdDate,
-                        $item->updatedDate,
-                    );
-
-                    return $carry;
-                },
-                [],
+        $adminEmails = array_map(
+            static fn (AdminEmailEntity $item) => AdminEmail::reconstruct(
+                $item->id,
+                $item->emailAddress,
+                $item->verifiedDate,
+                $item->createdDate,
+                $item->updatedDate,
             ),
+            $adminEmailEntities,
         );
 
         return Admin::reconstruct(
@@ -85,20 +79,23 @@ final readonly class AdminRepository implements AdminRepositoryInterface
     #[Override]
     public function add(NewAdmin $newAdmin): Admin
     {
-        $array = $this->adminCommand->add(
+        $insertedRow = $this->adminCommand->add(
             $newAdmin->username,
             $newAdmin->password,
             $newAdmin->displayName,
             $newAdmin->active ? 1 : 0,
         );
 
-        $adminId = $array['id'];
-
-        foreach ($newAdmin->emails as $email) {
-            $this->addEmail($adminId, $email);
+        $adminId = $insertedRow->id;
+        if ($adminId === null || ! ctype_digit($adminId)) {
+            throw new RuntimeException('Invalid admin id');
         }
 
-        return $this->findById($adminId);
+        foreach ($newAdmin->emails as $email) {
+            $this->addEmail((int) $adminId, $email);
+        }
+
+        return $this->findById((int) $adminId);
     }
 
     /**
@@ -175,12 +172,17 @@ final readonly class AdminRepository implements AdminRepositoryInterface
 
     private function addEmail(int $adminId, NewAdminEmail $email): void
     {
-        $array = $this->adminEmailCommand->add($adminId, $email->emailAddress);
+        $insertedRow = $this->adminEmailCommand->add($adminId, $email->emailAddress);
 
         if (! ($email->verifiedDate instanceof DateTimeImmutable)) {
             return;
         }
 
-        $this->adminEmailCommand->verified($array['id'], $email->verifiedDate);
+        $adminEmailId = $insertedRow->id;
+        if ($adminEmailId === null || ! ctype_digit($adminEmailId)) {
+            throw new RuntimeException('Invalid admin email id');
+        }
+
+        $this->adminEmailCommand->verified((int) $adminEmailId, $email->verifiedDate);
     }
 }
