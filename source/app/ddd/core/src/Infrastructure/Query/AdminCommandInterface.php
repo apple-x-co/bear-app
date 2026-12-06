@@ -6,6 +6,7 @@ namespace AppCore\Infrastructure\Query;
 
 use DateTimeInterface;
 use Ray\MediaQuery\Annotation\DbQuery;
+use Ray\MediaQuery\Result\AffectedRows;
 use Ray\MediaQuery\Result\InsertedRow;
 
 interface AdminCommandInterface
@@ -27,5 +28,5 @@ interface AdminCommandInterface
         string $displayName,
         int $active,
         DateTimeInterface|null $updatedDate = null,
-    ): void;
+    ): AffectedRows;
 }

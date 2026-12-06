@@ -3,5 +3,3 @@ INSERT INTO `users` (`uid`, `display_name`, `username`, `password`, `active`, `s
                      `last_logged_in_date`, `created_date`, `updated_date`)
 VALUES (:uid, :displayName, :username, :password, :active, :signupDate, :leavedDate, :purgeDate, :lastLoggedInDate, :createdDate,
         :updatedDate);
-
-SELECT last_insert_id() AS id;
