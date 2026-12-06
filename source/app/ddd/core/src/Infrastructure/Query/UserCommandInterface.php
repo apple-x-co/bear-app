@@ -6,15 +6,13 @@ namespace AppCore\Infrastructure\Query;
 
 use DateTimeInterface;
 use Ray\MediaQuery\Annotation\DbQuery;
+use Ray\MediaQuery\Result\AffectedRows;
+use Ray\MediaQuery\Result\InsertedRow;
 
 interface UserCommandInterface
 {
-    /**
-     * @return array{id: positive-int}
-     *
-     * @SuppressWarnings("PHPMD.ExcessiveParameterList")
-     */
-    #[DbQuery('users/user_add', type: 'row')]
+    /** @SuppressWarnings("PHPMD.ExcessiveParameterList") */
+    #[DbQuery('users/user_add')]
     public function add(
         string $uid,
         string $displayName,
@@ -27,7 +25,7 @@ interface UserCommandInterface
         DateTimeInterface|null $lastLoggedInDate,
         DateTimeInterface|null $createdDate = null,
         DateTimeInterface|null $updatedDate = null,
-    ): array;
+    ): InsertedRow;
 
     /** @SuppressWarnings("PHPMD.ExcessiveParameterList") */
     #[DbQuery('users/user_update')]
@@ -42,8 +40,8 @@ interface UserCommandInterface
         DateTimeInterface|null $purgeDate,
         DateTimeInterface|null $lastLoggedInDate,
         DateTimeInterface|null $updatedDate = null,
-    ): void;
+    ): AffectedRows;
 
     #[DbQuery('users/user_delete')]
-    public function delete(int $id): void;
+    public function delete(int $id): AffectedRows;
 }

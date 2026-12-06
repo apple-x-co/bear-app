@@ -8,6 +8,7 @@ use AppCore\Domain\AccessControl\Access;
 use AppCore\Domain\AccessControl\Permission;
 use AppCore\Domain\AdminPermission\AdminPermission;
 use AppCore\Domain\AdminPermission\AdminPermissionRepositoryInterface;
+use AppCore\Exception\RuntimeException;
 use AppCore\Infrastructure\Entity\AdminPermissionEntity;
 use AppCore\Infrastructure\Query\AdminPermissionCommandInterface;
 use AppCore\Infrastructure\Query\AdminPermissionQueryInterface;
@@ -15,6 +16,7 @@ use Override;
 
 use function array_map;
 use function array_values;
+use function ctype_digit;
 
 final readonly class AdminPermissionRepository implements AdminPermissionRepositoryInterface
 {
@@ -66,12 +68,17 @@ final readonly class AdminPermissionRepository implements AdminPermissionReposit
 
     public function insert(AdminPermission $adminPermission): void
     {
-        $this->adminPermissionCommand->add(
+        $insertedRow = $this->adminPermissionCommand->add(
             $adminPermission->adminId,
             $adminPermission->access->value,
             $adminPermission->resourceName,
             $adminPermission->permission->value,
         );
+
+        $adminPermissionId = $insertedRow->id;
+        if ($adminPermissionId === null || ! ctype_digit($adminPermissionId)) {
+            throw new RuntimeException('Invalid admin permission id');
+        }
     }
 
     /** @SuppressWarnings("PHPMD.UnusedFormalParameter") */

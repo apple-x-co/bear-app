@@ -6,6 +6,7 @@ namespace AppCore\Infrastructure\Query;
 
 use DateTimeInterface;
 use Ray\MediaQuery\Annotation\DbQuery;
+use Ray\MediaQuery\Result\InsertedRow;
 
 interface AdminPermissionCommandInterface
 {
@@ -16,5 +17,5 @@ interface AdminPermissionCommandInterface
         string $resourceName,
         string $permissionName,
         DateTimeInterface|null $createdDate = null,
-    ): void;
+    ): InsertedRow;
 }
