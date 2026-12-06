@@ -14,11 +14,15 @@ use Ray\Di\Di\Named;
 use ReflectionClass;
 
 use function assert;
+use function htmlspecialchars;
 use function is_iterable;
 use function is_string;
 use function str_replace;
+use function str_starts_with;
 use function strpos;
 use function substr;
+
+use const ENT_QUOTES;
 
 final readonly class QiqRenderer implements RenderInterface
 {
@@ -36,11 +40,17 @@ final readonly class QiqRenderer implements RenderInterface
     public function render(ResourceObject $ro): string
     {
         if ($ro->code >= 300 && $ro->code < 400) {
-            $location = $ro->headers[ResponseHeader::LOCATION];
+            $location = htmlspecialchars($ro->headers[ResponseHeader::LOCATION], ENT_QUOTES);
+            // `javascript:` などのスキームでリンクを作らないよう、パスか http(s) の URL のときだけリンクにする
+            $link = $location;
+            if (str_starts_with($location, '/') || str_starts_with($location, 'https://') || str_starts_with($location, 'http://')) {
+                $link = "<a href=\"{$location}\">{$location}</a>";
+            }
+
             $ro->view = <<<HTML
 <html lang="ja">
 <body>
-<p>Redirect to <a href="{$location}">{$location}</a> :)</p>
+<p>Redirect to {$link} :)</p>
 </body>
 </html>
 HTML;
