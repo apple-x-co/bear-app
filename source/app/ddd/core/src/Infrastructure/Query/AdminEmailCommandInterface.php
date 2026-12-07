@@ -6,7 +6,6 @@ namespace AppCore\Infrastructure\Query;
 
 use DateTimeInterface;
 use Ray\MediaQuery\Annotation\DbQuery;
-use Ray\MediaQuery\Result\AffectedRows;
 use Ray\MediaQuery\Result\InsertedRow;
 
 interface AdminEmailCommandInterface
@@ -24,8 +23,8 @@ interface AdminEmailCommandInterface
         int $id,
         DateTimeInterface $verifiedDate,
         DateTimeInterface|null $updatedDate = null,
-    ): AffectedRows;
+    ): void;
 
     #[DbQuery('admins/admin_email_delete')]
-    public function delete(int $id): AffectedRows;
+    public function delete(int $id): void;
 }

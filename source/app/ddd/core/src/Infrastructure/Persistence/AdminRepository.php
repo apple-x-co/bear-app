@@ -130,17 +130,12 @@ final readonly class AdminRepository implements AdminRepositoryInterface
             return;
         }
 
-        $effectedRows = $this->adminCommand->update(
+        $this->adminCommand->update(
             $admin->id,
             $admin->username,
             $admin->displayName,
             $admin->active ? 1 : 0,
         );
-        if ($effectedRows->isAffected()) {
-            return;
-        }
-
-        throw new RuntimeException('Failed to update admin record');
     }
 
     private function updateEmails(Admin $admin, Admin $previous): void
@@ -161,11 +156,11 @@ final readonly class AdminRepository implements AdminRepositoryInterface
                 continue;
             }
 
-            $this->verifyEmail($email->id, $email->verifiedDate);
+            $this->adminEmailCommand->verified($email->id, $email->verifiedDate);
         }
 
         foreach ($previousEmails as $before) {
-            $this->deleteEmail($before->id);
+            $this->adminEmailCommand->delete($before->id);
         }
     }
 
@@ -201,26 +196,6 @@ final readonly class AdminRepository implements AdminRepositoryInterface
             throw new RuntimeException('Invalid admin email id');
         }
 
-        $this->verifyEmail((int) $adminEmailId, $email->verifiedDate);
-    }
-
-    private function verifyEmail(int $id, DateTimeImmutable $verifiedDate): void
-    {
-        $affectedRows = $this->adminEmailCommand->verified($id, $verifiedDate);
-        if ($affectedRows->isAffected()) {
-            return;
-        }
-
-        throw new RuntimeException('Failed to update admin email record');
-    }
-
-    private function deleteEmail(int $id): void
-    {
-        $affectedRows = $this->adminEmailCommand->delete($id);
-        if ($affectedRows->isAffected()) {
-            return;
-        }
-
-        throw new RuntimeException('Failed to delete admin email record');
+        $this->adminEmailCommand->verified((int) $adminEmailId, $email->verifiedDate);
     }
 }

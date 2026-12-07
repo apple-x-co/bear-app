@@ -14,6 +14,9 @@ use function array_values;
 final class Admin
 {
     /**
+     * リポジトリで保存したあとも previous は保存前の状態のまま残るので、保存したモデルは使い回さず、
+     * もう一度変更して保存するときはリポジトリから読み込み直す
+     *
      * @param positive-int                   $id
      * @param list<AdminEmail|NewAdminEmail> $emails
      * @param self|null                      $previous 読み込んだときの状態。変更するメソッドを呼ぶと入り、リポジトリが差分更新に使う

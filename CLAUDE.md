@@ -140,6 +140,22 @@ source/app/var/qiq/template/Page/Admin/YourPage.php
 1. Interface を定義: `source/app/ddd/core/src/Infrastructure/Query/YourCommandInterface.php`
 2. SQL を作成: `source/app/var/sql/your_command.sql`
 
+#### Command の戻り値
+
+`#[DbQuery]` の Command メソッドは、戻り値の型で結果の受け取り方が決まります（Ray.MediaQuery）。
+
+| 戻り値 | 使うとき | 例 |
+|---|---|---|
+| `void` | 結果がいらない UPDATE / DELETE（基本はこれ） | `AdminCommandInterface::update` |
+| `InsertedRow` | INSERT で採番された id を使うとき | `AdminCommandInterface::add` |
+| `AffectedRows` | 行数で処理を変えるとき（楽観ロックなど） | なし |
+
+* **INSERT の id は `InsertedRow` で受け取る。** SQL に `SELECT last_insert_id()` を書かない。`id` は `string|null` なので、`ctype_digit()` で確かめてから `int` にする。id を使わない INSERT は `void` にする
+* **UPDATE / DELETE は基本 `void` にする。** DB のエラーは PDO が例外を投げるので、行数を見なくても失敗には気づける
+* **`AffectedRows` は、0 行に意味があるときだけ使う。** 例えば楽観ロック（`WHERE id = :id AND version = :version`）で、0 行なら「ほかの人が先に更新した」とみなすとき
+* MySQL は UPDATE の行数を「**実際に値が変わった行**」で数える。同じ値で更新すると 0 行になるので、「レコードがあるか」の確認には使えない（使うなら `Pdo\Mysql::ATTR_FOUND_ROWS` で「WHERE に一致した行」を数えるようにする）
+* 空更新を防ぐのは Repository の役割にする。読み込んだときの状態（`previous`）と比べて、変わっていなければ Command を呼ばない
+
 #### Repository の追加
 
 1. Repository Interface を Domain 層に定義
