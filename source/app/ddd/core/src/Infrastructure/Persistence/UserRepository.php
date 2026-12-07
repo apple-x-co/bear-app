@@ -135,7 +135,7 @@ final readonly class UserRepository implements UserRepositoryInterface
             return;
         }
 
-        $affectedRows = $this->userCommand->update(
+        $this->userCommand->update(
             $user->id,
             $user->displayName,
             $user->username,
@@ -147,15 +147,10 @@ final readonly class UserRepository implements UserRepositoryInterface
             $user->lastLoggedInDate,
             $user->updatedDate,
         );
-        if ($affectedRows->isAffected()) {
-            return;
-        }
-
-        throw new RuntimeException('Failed to update user');
     }
 
     /**
-     * `user_update` で書き込む値（updated_date を除く）を、DB に入る精度（秒まで）でそろえる
+     * `user_update` で書き込む値を、DB に入る精度（秒まで）でそろえる
      *
      * @return list<string|bool|null>
      */
@@ -170,17 +165,13 @@ final readonly class UserRepository implements UserRepositoryInterface
             $user->leavedDate?->format('Y-m-d H:i:s'),
             $user->purgeDate?->format('Y-m-d H:i:s'),
             $user->lastLoggedInDate?->format('Y-m-d H:i:s'),
+            $user->updatedDate->format('Y-m-d H:i:s'),
         ];
     }
 
     #[Override]
     public function delete(User $user): void
     {
-        $affectedRows = $this->userCommand->delete($user->id);
-        if ($affectedRows->isAffected()) {
-            return;
-        }
-
-        throw new RuntimeException('Failed to delete user');
+        $this->userCommand->delete($user->id);
     }
 }
