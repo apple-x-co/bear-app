@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace AppCore\Application\Admin;
 
 use AppCore\Attribute\AdminBaseUrl;
-use AppCore\Domain\Admin\AdminEmail;
 use AppCore\Domain\Admin\AdminEmailAddressCheckerInterface;
 use AppCore\Domain\Admin\AdminEmailAlreadyExistsException;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
@@ -21,9 +20,6 @@ use BEAR\Sunday\Extension\Router\RouterInterface;
 use DateTimeImmutable;
 use Ray\Di\Di\Named;
 use Throwable;
-
-use function array_reduce;
-use function array_values;
 
 /** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
 final readonly class AddAdminEmailUseCase
@@ -81,21 +77,14 @@ final readonly class AddAdminEmailUseCase
                 ]),
         );
 
-        $notifyAddresses = array_values(
-            array_reduce(
-                $admin->emails,
-                static function (array $carry, AdminEmail|NewAdminEmail $item) {
-                    if ($item->verifiedDate === null) {
-                        return $carry;
-                    }
+        $notifyAddresses = [];
+        foreach ($admin->emails as $email) {
+            if ($email->verifiedDate === null) {
+                continue;
+            }
 
-                    $carry[] = new Address($item->emailAddress);
-
-                    return $carry;
-                },
-                [],
-            ),
-        );
+            $notifyAddresses[] = new Address($email->emailAddress);
+        }
 
         if (empty($notifyAddresses)) {
             return;

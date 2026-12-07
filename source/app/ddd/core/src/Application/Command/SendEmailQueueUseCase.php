@@ -23,7 +23,6 @@ use Ray\Di\Di\Named;
 use Throwable;
 
 use function array_reduce;
-use function array_values;
 
 /** @SuppressWarnings("PHPMD.CouplingBetweenObjects") */
 final readonly class SendEmailQueueUseCase
@@ -119,17 +118,10 @@ final readonly class SendEmailQueueUseCase
             return [[], []];
         }
 
-        $emailQueueId = array_values(
-            array_reduce(
-                $emailQueueList,
-                static function (array $carry, EmailQueueEntity $item) {
-                    $carry[] = $item->id;
-
-                    return $carry;
-                },
-                [],
-            ),
-        );
+        $emailQueueId = [];
+        foreach ($emailQueueList as $emailQueue) {
+            $emailQueueId[] = $emailQueue->id;
+        }
 
         $emailQueueRecipientList = $this->emailQueueRecipientQuery->listByEmailQueueIds($emailQueueId);
         if (empty($emailQueueRecipientList)) {
