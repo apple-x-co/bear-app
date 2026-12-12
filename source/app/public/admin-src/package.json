@@ -1,18 +1,18 @@
 {
   "devDependencies": {
-    "@rollup/plugin-commonjs": "^29.0.3",
+    "@rollup/plugin-commonjs": "^29.1.0",
     "@rollup/plugin-node-resolve": "^16.0.3",
     "@rollup/plugin-replace": "^6.0.3",
-    "@rollup/plugin-terser": "^1.0.2",
+    "@rollup/plugin-terser": "^1.1.0",
     "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/forms": "^0.5.11",
-    "rollup": "^4.68.6",
-    "rollup-plugin-sass": "^1.13.1",
+    "rollup": "^4.70.0",
+    "rollup-plugin-sass": "^1.15.3",
     "sass": "^1.108.2",
     "tailwindcss": "^4.3.5"
   },
   "engines": {
-    "node": "21.1.0"
+    "node": "26.12.0"
   },
   "scripts": {
     "build": "rollup --config",
