@@ -19,6 +19,7 @@ use MyVendor\MyProject\Annotation\AdminPasswordLock;
 use MyVendor\MyProject\Annotation\AdminPasswordProtect;
 use MyVendor\MyProject\Annotation\AdminVerifyPassword;
 use MyVendor\MyProject\Annotation\RequiredPermission;
+use MyVendor\MyProject\Annotation\UserActivityLog;
 use MyVendor\MyProject\Annotation\UserGuard;
 use MyVendor\MyProject\Annotation\UserLogin;
 use MyVendor\MyProject\Annotation\UserLogout;
@@ -27,6 +28,7 @@ use MyVendor\MyProject\Interceptor\AdminAuthentication;
 use MyVendor\MyProject\Interceptor\AdminAuthGuardian;
 use MyVendor\MyProject\Interceptor\AdminAuthorization;
 use MyVendor\MyProject\Interceptor\AdminPasswordProtector;
+use MyVendor\MyProject\Interceptor\UserActivityRecorder;
 use MyVendor\MyProject\Interceptor\UserAuthentication;
 use MyVendor\MyProject\Interceptor\UserAuthGuardian;
 use MyVendor\MyProject\Provider\AdminAuthenticatorProvider;
@@ -139,6 +141,12 @@ final class SessionAuthModule extends AbstractModule
             $this->matcher->subclassesOf(BaseUserPage::class),
             $this->matcher->annotatedWith(UserGuard::class),
             [UserAuthGuardian::class],
+        );
+
+        $this->bindInterceptor(
+            $this->matcher->subclassesOf(BaseUserPage::class),
+            $this->matcher->annotatedWith(UserActivityLog::class),
+            [UserActivityRecorder::class],
         );
     }
 }

@@ -103,6 +103,7 @@ public function onGet(): static
 
 * インターセプターは、`annotatedWith` で結び付けたものだけが**上に書いたアトリビュートから順に外側**になります（`logicalOr` などで結び付けたもの、例えば `#[AdminLogin]` / `#[AdminLogout]` は常に一番内側）
 * ログイン・ログアウト・パスワード再確認は `AdminAuthentication`（`#[AdminLogin]` / `#[AdminLogout]` / `#[AdminVerifyPassword]`）が活動ログに記録します。これらには `#[AdminActivityLog]` を付けません
+* User 側も同じです。`#[UserActivityLog]` の位置は `#[AdminActivityLog]` と同じで、ログイン・ログアウトは `UserAuthentication`（`#[UserLogin]` / `#[UserLogout]`）が記録します
 * `#[AdminActivityLog]`（管理者の活動ログ）は、`#[FormValidation]`・`#[CloudflareTurnstile]`・`#[AdminPasswordProtect]` より**下**、`#[Transactional]` より**上**に書きます。入力エラーや再確認前のリダイレクトを「成功」と記録しないため、またロールバックで失敗の記録が消えないためです
 
 ```php

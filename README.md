@@ -149,7 +149,9 @@ graph TD;
 
 #### 活動ログ
 
-管理者の重要な操作を `admin_activity_logs` テーブルに記録します。
+管理者の重要な操作を `admin_activity_logs` テーブルに、ユーザーの重要な操作を `user_activity_logs` テーブルに記録します。
+
+**管理者**
 
 | 記録する操作 | `activity` | 記録する場所 |
 |---|---|---|
@@ -160,9 +162,21 @@ graph TD;
 | 退会 | `delete` | `#[AdminActivityLog]` |
 | メールアドレス追加 / 削除 | `email_add` / `email_delete` | `#[AdminActivityLog]` |
 
-* **記録する内容**: 管理者 ID、操作、結果（`success` / `failure`）、リソース URI（`page://self/admin/login` の形。クエリは含めない）、IP アドレス、日時
-* **ログイン失敗**: 入力されたユーザー名が実在する管理者のものならその ID を、そうでなければ NULL を記録します。ユーザー名の欄にパスワードを入れてしまうことがあるため、入力値そのものは記録しません
-* **結果の判定**: `#[AdminActivityLog]` は、メソッドが例外を投げたら `failure`、それ以外は `success` と記録します。そのため、例外にならずに戻ってくる失敗（パスワード変更で現在のパスワードが違う、メールアドレスの重複など）は `success` になります
+**ユーザー**
+
+| 記録する操作 | `activity` | 記録する場所 |
+|---|---|---|
+| ログイン | `login` | `UserAuthentication`（`#[UserLogin]`） |
+| ログアウト | `logout` | `UserAuthentication`（`#[UserLogout]`） |
+
+ほかの操作を記録するときは `#[UserActivityLog]` を付けます（`#[AdminActivityLog]` と同じ使い方です）。
+
+**共通**
+
+
+* **記録する内容**: 管理者 ID / ユーザー ID、操作、結果（`success` / `failure`）、リソース URI（`page://self/admin/login` の形。クエリは含めない）、IP アドレス、日時
+* **ログイン失敗**: 入力されたユーザー名が実在する管理者（ユーザー）のものならその ID を、そうでなければ NULL を記録します。ユーザー名の欄にパスワードを入れてしまうことがあるため、入力値そのものは記録しません
+* **結果の判定**: `#[AdminActivityLog]` / `#[UserActivityLog]` は、メソッドが例外を投げたら `failure`、それ以外は `success` と記録します。そのため、例外にならずに戻ってくる失敗（パスワード変更で現在のパスワードが違う、メールアドレスの重複など）は `success` になります
 * **アトリビュートの位置**: `#[FormValidation]`・`#[CloudflareTurnstile]`・`#[AdminPasswordProtect]` より下、`#[Transactional]` より上に書きます（入力エラーや再確認前のリダイレクトを記録しないため、ロールバックで失敗の記録が消えないため）
 
 ```php
@@ -282,6 +296,7 @@ public function onPost(...): static
 - Uri（URIビルダー）
 - UrlSignature（URL署名）
 - User（ユーザー）
+- UserActivity（ユーザーの活動ログ）
 - VerificationCode（検証コード）
 
 #### 2. Application 層（アプリケーション層）
@@ -340,6 +355,7 @@ Ray.Aop を使用したアトリビュートベースのインターセプター
 - AdminAuthGuardian（認証チェック）
 - AdminAuthentication（ログイン・ログアウト）
 - AdminActivityRecorder（活動ログ）
+- UserActivityRecorder（活動ログ）
 - AdminPasswordProtector（パスワード保護）
 - AdminAuthorization（権限チェック）
 - CloudflareTurnstileVerification（ボット対策）
@@ -379,6 +395,7 @@ MySQL 8.0 以上
 | テーブル名 | 説明               |
 |------------|--------------------|
 | `users`    | ユーザーアカウント |
+| `user_activity_logs` | ユーザーの活動ログ |
 
 #### メール関連
 
