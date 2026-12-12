@@ -5,6 +5,12 @@
     "description": "",
     "require": {
         "php": "^8.4.0",
+        "ext-curl": "*",
+        "ext-filter": "*",
+        "ext-intl": "*",
+        "ext-openssl": "*",
+        "ext-pdo": "*",
+        "ext-session": "*",
         "aura/auth": "^7.0",
         "bear/aura-router-module": "^2.5.1",
         "bear/dotenv": "^1.1",
