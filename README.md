@@ -169,7 +169,7 @@ graph TD;
 | ログイン | `login` | `UserAuthentication`（`#[UserLogin]`） |
 | ログアウト | `logout` | `UserAuthentication`（`#[UserLogout]`） |
 
-ほかの操作を記録するときは `#[UserActivityLog]` を付けます（`#[AdminActivityLog]` と同じ使い方です）。
+ほかの操作を記録するときは `#[UserActivityLog]` を付けます（`#[AdminActivityLog]` と同じ使い方です）。今は `UserActivity` に `login` / `logout` しかないので、先に case を足してください。
 
 **共通**
 
@@ -177,6 +177,8 @@ graph TD;
 * **記録する内容**: 管理者 ID / ユーザー ID、操作、結果（`success` / `failure`）、リソース URI（`page://self/admin/login` の形。クエリは含めない）、IP アドレス、日時
 * **ログイン失敗**: 入力されたユーザー名が実在する管理者（ユーザー）のものならその ID を、そうでなければ NULL を記録します。ユーザー名の欄にパスワードを入れてしまうことがあるため、入力値そのものは記録しません
 * **結果の判定**: `#[AdminActivityLog]` / `#[UserActivityLog]` は、メソッドが例外を投げたら `failure`、それ以外は `success` と記録します。そのため、例外にならずに戻ってくる失敗（パスワード変更で現在のパスワードが違う、メールアドレスの重複など）は `success` になります
+* **新しい操作を記録する**: `AdminActivity` / `UserActivity`（`source/app/ddd/core/src/Domain/AdminActivity/`・`UserActivity/`）に case を足してから、アトリビュートに渡します
+* **効く場所**: `#[AdminActivityLog]` は `BaseAdminPage`、`#[UserActivityLog]` は `BaseUserPage` を継承したリソースのメソッドでだけ記録されます（`SessionAuthModule` でそのように結び付けているため）。App リソースなどに付けても記録されません
 * **アトリビュートの位置**: `#[FormValidation]`・`#[CloudflareTurnstile]`・`#[AdminPasswordProtect]` より下、`#[Transactional]` より上に書きます（入力エラーや再確認前のリダイレクトを記録しないため、ロールバックで失敗の記録が消えないため）
 
 ```php

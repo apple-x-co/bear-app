@@ -7,6 +7,8 @@ namespace AppCore\Infrastructure\Shared;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function str_repeat;
+
 /** @SuppressWarnings("PHPMD.Superglobals") */
 class ClientIpResolverTest extends TestCase
 {
@@ -85,6 +87,26 @@ class ClientIpResolverTest extends TestCase
             'none: どれも無ければ null' => [
                 CdnProvider::None,
                 [],
+                null,
+            ],
+            'amazon: CloudFront-Viewer-Address が IP の形でなければ null' => [
+                CdnProvider::Amazon,
+                ['HTTP_CLOUDFRONT_VIEWER_ADDRESS' => 'not-an-ip:443'],
+                null,
+            ],
+            'cloudflare: CF-Connecting-IP が IP の形でなければ null' => [
+                CdnProvider::Cloudflare,
+                ['HTTP_CF_CONNECTING_IP' => 'not-an-ip'],
+                null,
+            ],
+            'none: X-Forwarded-For の最後が IP の形でなければ null（列に入りきらない長さ）' => [
+                CdnProvider::None,
+                ['HTTP_X_FORWARDED_FOR' => '192.0.2.97, ' . str_repeat('x', 200)],
+                null,
+            ],
+            'none: REMOTE_ADDR が IP の形でなければ null' => [
+                CdnProvider::None,
+                ['REMOTE_ADDR' => 'not-an-ip'],
                 null,
             ],
         ];
