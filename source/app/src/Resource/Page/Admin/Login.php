@@ -13,6 +13,7 @@ use Koriym\HttpConstants\ResponseHeader;
 use Koriym\HttpConstants\StatusCode;
 use MyVendor\MyProject\Annotation\AdminLogin;
 use MyVendor\MyProject\Annotation\CloudflareTurnstile;
+use MyVendor\MyProject\Annotation\RateLimiter;
 use MyVendor\MyProject\InputQuery\Admin\LoginUserInput;
 use MyVendor\MyProject\Resource\Page\BaseAdminPage;
 use Ray\Di\Di\Named;
@@ -20,7 +21,10 @@ use Ray\InputQuery\Attribute\Input;
 use Ray\WebFormModule\Annotation\FormValidation;
 use Ray\WebFormModule\FormInterface;
 
-/** @psalm-suppress ClassMustBeFinal BEAR.Sunday の AOP がリソースを継承して織り込むため final にしない */
+/**
+ * @psalm-suppress ClassMustBeFinal BEAR.Sunday の AOP がリソースを継承して織り込むため final にしない
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 #[NoHttpCache]
 class Login extends BaseAdminPage
 {
@@ -46,6 +50,7 @@ class Login extends BaseAdminPage
     /** @SuppressWarnings("PHPMD.UnusedFormalParameter") */
     #[FormValidation]
     #[CloudflareTurnstile]
+    #[RateLimiter]
     #[AdminLogin]
     public function onPost(
         #[Input]
