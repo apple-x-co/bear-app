@@ -23,6 +23,9 @@ interface UserAuthenticatorInterface
 
     public function getUserName(): string|null;
 
+    /** @return positive-int|null */
+    public function getUserId(): int|null;
+
     /** @return array<string, scalar> */
     public function getUserData(): array;
 

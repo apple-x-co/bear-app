@@ -11,9 +11,13 @@ use AppCore\Domain\Auth\PasswordMissing;
 use AppCore\Domain\Auth\UserAuthenticatorInterface;
 use AppCore\Domain\Auth\UsernameMissing;
 use AppCore\Domain\Auth\UsernameNotFound;
-use AppCore\Domain\LoggerInterface;
+use AppCore\Domain\Http\ClientIpResolverInterface;
 use AppCore\Domain\Session\SessionInterface;
 use AppCore\Domain\User\UserRepositoryInterface;
+use AppCore\Domain\UserActivity\UserActivity;
+use AppCore\Domain\UserActivity\UserActivityResult;
+use AppCore\Infrastructure\Query\UserActivityLogCommandInterface;
+use AppCore\Infrastructure\Query\UserQueryInterface;
 use Aura\Auth\Exception\MultipleMatches as AuraMultipleMatches;
 use Aura\Auth\Exception\PasswordIncorrect as AuraPasswordIncorrect;
 use Aura\Auth\Exception\PasswordMissing as AuraPasswordMissing;
@@ -29,7 +33,7 @@ use MyVendor\MyProject\InputQuery\Customer\LoginUserInput;
 use Override;
 use Ray\Aop\MethodInterceptor;
 use Ray\Aop\MethodInvocation;
-use Ray\Di\Di\Named;
+use Throwable;
 
 use function array_filter;
 use function array_shift;
@@ -44,10 +48,11 @@ use function call_user_func;
 final readonly class UserAuthentication implements MethodInterceptor
 {
     public function __construct(
+        private UserActivityLogCommandInterface $activityLogCommand,
         private UserAuthenticatorInterface $authenticator,
-        #[Named('user')]
-        private LoggerInterface $logger,
+        private ClientIpResolverInterface $clientIpResolver,
         private SessionInterface $session,
+        private UserQueryInterface $userQuery,
         private UserRepositoryInterface $userRepository,
     ) {
     }
@@ -91,53 +96,33 @@ final readonly class UserAuthentication implements MethodInterceptor
         if ($input->isValid()) {
             try {
                 $this->authenticate($input);
-                $this->logger->log('[logged] ' . $input->username);
-            } catch (AuraUsernameMissing $usernameMissing) {
+            } catch (Throwable $throwable) {
+                $class = match ($throwable::class) {
+                    AuraUsernameMissing::class => UsernameMissing::class,
+                    AuraPasswordMissing::class => PasswordMissing::class,
+                    AuraUsernameNotFound::class => UsernameNotFound::class,
+                    AuraMultipleMatches::class => MultipleMatches::class,
+                    AuraPasswordIncorrect::class => PasswordIncorrect::class,
+                    default => null,
+                };
+
+                if ($class === null) {
+                    throw $throwable;
+                }
+
+                $this->record($invocation, $this->findUserId($input->username), UserActivity::Login, UserActivityResult::Failure);
+
                 return call_user_func(
                     [$invocation->getThis(), $onFailure],
-                    new UsernameMissing(
-                        $usernameMissing->getMessage(),
-                        $usernameMissing->getCode(),
-                        $usernameMissing->getPrevious(),
-                    ),
-                );
-            } catch (AuraPasswordMissing $passwordMissing) {
-                return call_user_func(
-                    [$invocation->getThis(), $onFailure],
-                    new PasswordMissing(
-                        $passwordMissing->getMessage(),
-                        $passwordMissing->getCode(),
-                        $passwordMissing->getPrevious(),
-                    ),
-                );
-            } catch (AuraUsernameNotFound $usernameNotFound) {
-                return call_user_func(
-                    [$invocation->getThis(), $onFailure],
-                    new UsernameNotFound(
-                        $usernameNotFound->getMessage(),
-                        $usernameNotFound->getCode(),
-                        $usernameNotFound->getPrevious(),
-                    ),
-                );
-            } catch (AuraMultipleMatches $multipleMatches) {
-                return call_user_func(
-                    [$invocation->getThis(), $onFailure],
-                    new MultipleMatches(
-                        $multipleMatches->getMessage(),
-                        $multipleMatches->getCode(),
-                        $multipleMatches->getPrevious(),
-                    ),
-                );
-            } catch (AuraPasswordIncorrect $passwordIncorrect) {
-                return call_user_func(
-                    [$invocation->getThis(), $onFailure],
-                    new PasswordIncorrect(
-                        $passwordIncorrect->getMessage(),
-                        $passwordIncorrect->getCode(),
-                        $passwordIncorrect->getPrevious(),
+                    new $class(
+                        $throwable->getMessage(),
+                        $throwable->getCode(),
+                        $throwable->getPrevious(),
                     ),
                 );
             }
+
+            $this->record($invocation, $this->authenticator->getUserId(), UserActivity::Login, UserActivityResult::Success);
 
             $user = $this->userRepository->findByUsername($input->username);
             $user = $user->withLoggedIn(new DateTimeImmutable());
@@ -185,7 +170,12 @@ final readonly class UserAuthentication implements MethodInterceptor
     /** @param MethodInvocation<ResourceObject> $invocation */
     private function logout(MethodInvocation $invocation): mixed
     {
+        // ログアウトするとセッションから消えるので、先に取っておく
+        $userId = $this->authenticator->getUserId();
+
         $this->authenticator->logout();
+
+        $this->record($invocation, $userId, UserActivity::Logout, UserActivityResult::Success);
 
         $ro = $invocation->proceed();
         assert($ro instanceof ResourceObject);
@@ -197,5 +187,36 @@ final readonly class UserAuthentication implements MethodInterceptor
         $ro->body = [];
 
         return $ro;
+    }
+
+    /**
+     * 入力されたユーザー名が実在するユーザーのものなら、その ID を返す
+     *
+     * ユーザー名の欄にパスワードを入れてしまうこともあるので、入力値そのものは記録しない
+     */
+    private function findUserId(string $username): int|null
+    {
+        $row = $this->userQuery->idByUsername($username);
+
+        return $row === null ? null : (int) $row['id'];
+    }
+
+    /** @param MethodInvocation<ResourceObject> $invocation */
+    private function record(
+        MethodInvocation $invocation,
+        int|null $userId,
+        UserActivity $activity,
+        UserActivityResult $result,
+    ): void {
+        // クエリには POST された値（パスワードなど）が入るので付けない
+        $uri = $invocation->getThis()->uri;
+
+        $this->activityLogCommand->add(
+            $userId,
+            $activity,
+            $result,
+            "{$uri->scheme}://{$uri->host}{$uri->path}",
+            $this->clientIpResolver->resolve() ?? '',
+        );
     }
 }

@@ -101,6 +101,20 @@ Resource メソッドでアトリビュートを使う場合、以下の順序�
 public function onGet(): static
 ```
 
+* インターセプターは、`annotatedWith` で結び付けたものだけが**上に書いたアトリビュートから順に外側**になります（`logicalOr` などで結び付けたもの、例えば `#[AdminLogin]` / `#[AdminLogout]` は常に一番内側）
+* ログイン・ログアウト・パスワード再確認は `AdminAuthentication`（`#[AdminLogin]` / `#[AdminLogout]` / `#[AdminVerifyPassword]`）が活動ログに記録します。これらには `#[AdminActivityLog]` を付けません
+* User 側も同じです。`#[UserActivityLog]` の位置は `#[AdminActivityLog]` と同じで、ログイン・ログアウトは `UserAuthentication`（`#[UserLogin]` / `#[UserLogout]`）が記録します
+* `#[AdminActivityLog]`（管理者の活動ログ）は、`#[FormValidation]`・`#[CloudflareTurnstile]`・`#[AdminPasswordProtect]` より**下**、`#[Transactional]` より**上**に書きます。入力エラーや再確認前のリダイレクトを「成功」と記録しないため、またロールバックで失敗の記録が消えないためです
+
+```php
+#[FormValidation]
+#[AdminGuard]
+#[AdminActivityLog(AdminActivity::Delete)]
+#[Transactional]
+#[AdminLogout]
+public function onPost(...): static
+```
+
 ### 4. ファイル配置ルール
 
 #### 新しい Domain を追加する場合
@@ -443,8 +457,8 @@ composer dump-autoload
 ### 2. データベース接続エラー
 
 ```bash
-# .env.json の確認
-cat .env.json
+# env.json の確認
+cat source/app/env.json
 
 # データベース接続テスト
 mysql -u your_user -p your_database

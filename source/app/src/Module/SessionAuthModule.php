@@ -11,6 +11,7 @@ use AppCore\Domain\Auth\UserAuthenticatorInterface;
 use AppCore\Domain\FlashMessenger\FlashMessengerInterface;
 use AppCore\Domain\Session\SessionInterface;
 use AppCore\Infrastructure\Shared\FlashMessenger;
+use MyVendor\MyProject\Annotation\AdminActivityLog;
 use MyVendor\MyProject\Annotation\AdminGuard;
 use MyVendor\MyProject\Annotation\AdminLogin;
 use MyVendor\MyProject\Annotation\AdminLogout;
@@ -18,13 +19,16 @@ use MyVendor\MyProject\Annotation\AdminPasswordLock;
 use MyVendor\MyProject\Annotation\AdminPasswordProtect;
 use MyVendor\MyProject\Annotation\AdminVerifyPassword;
 use MyVendor\MyProject\Annotation\RequiredPermission;
+use MyVendor\MyProject\Annotation\UserActivityLog;
 use MyVendor\MyProject\Annotation\UserGuard;
 use MyVendor\MyProject\Annotation\UserLogin;
 use MyVendor\MyProject\Annotation\UserLogout;
+use MyVendor\MyProject\Interceptor\AdminActivityRecorder;
 use MyVendor\MyProject\Interceptor\AdminAuthentication;
 use MyVendor\MyProject\Interceptor\AdminAuthGuardian;
 use MyVendor\MyProject\Interceptor\AdminAuthorization;
 use MyVendor\MyProject\Interceptor\AdminPasswordProtector;
+use MyVendor\MyProject\Interceptor\UserActivityRecorder;
 use MyVendor\MyProject\Interceptor\UserAuthentication;
 use MyVendor\MyProject\Interceptor\UserAuthGuardian;
 use MyVendor\MyProject\Provider\AdminAuthenticatorProvider;
@@ -89,12 +93,16 @@ final class SessionAuthModule extends AbstractModule
             [AdminAuthGuardian::class],
         );
 
+        // logicalOr でまとめるとアトリビュートの順に並ばず一番内側に入るので、1 つずつ結び付ける
         $this->bindInterceptor(
             $this->matcher->subclassesOf(BaseAdminPage::class),
-            $this->matcher->logicalOr(
-                $this->matcher->annotatedWith(AdminPasswordProtect::class),
-                $this->matcher->annotatedWith(AdminPasswordLock::class),
-            ),
+            $this->matcher->annotatedWith(AdminPasswordProtect::class),
+            [AdminPasswordProtector::class],
+        );
+
+        $this->bindInterceptor(
+            $this->matcher->subclassesOf(BaseAdminPage::class),
+            $this->matcher->annotatedWith(AdminPasswordLock::class),
             [AdminPasswordProtector::class],
         );
 
@@ -102,6 +110,12 @@ final class SessionAuthModule extends AbstractModule
             $this->matcher->subclassesOf(BaseAdminPage::class),
             $this->matcher->annotatedWith(RequiredPermission::class),
             [AdminAuthorization::class],
+        );
+
+        $this->bindInterceptor(
+            $this->matcher->subclassesOf(BaseAdminPage::class),
+            $this->matcher->annotatedWith(AdminActivityLog::class),
+            [AdminActivityRecorder::class],
         );
     }
 
@@ -127,6 +141,12 @@ final class SessionAuthModule extends AbstractModule
             $this->matcher->subclassesOf(BaseUserPage::class),
             $this->matcher->annotatedWith(UserGuard::class),
             [UserAuthGuardian::class],
+        );
+
+        $this->bindInterceptor(
+            $this->matcher->subclassesOf(BaseUserPage::class),
+            $this->matcher->annotatedWith(UserActivityLog::class),
+            [UserActivityRecorder::class],
         );
     }
 }

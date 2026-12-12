@@ -5,7 +5,7 @@ CREATE TABLE `admins`
         `password` TEXT NOT NULL,
         `display_name` TEXT NOT NULL,
         `active` INTEGER NOT NULL,
-        `created_at` TEXT NOT NULL,
-        `updated_at` TEXT NOT NULL
+        `created_date` TEXT NOT NULL,
+        `updated_date` TEXT NOT NULL
     )
 STRICT;

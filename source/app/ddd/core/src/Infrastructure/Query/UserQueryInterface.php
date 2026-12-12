@@ -18,6 +18,14 @@ interface UserQueryInterface
     public function itemByUsername(string $username): UserEntity|null;
 
     /**
+     * パスワードハッシュなどを取らずに ID だけを取る（活動ログで、ログインに失敗したアカウントを特定するため）
+     *
+     * @return array{id: int|string}|null
+     */
+    #[DbQuery('users/user_id_by_username', type: 'row')]
+    public function idByUsername(string $username): array|null;
+
+    /**
      * @param list<positive-int> $ids
      *
      * @return list<UserEntity>

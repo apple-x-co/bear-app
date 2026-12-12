@@ -10,6 +10,7 @@ use AppCore\Application\Admin\GetAdminInputData;
 use AppCore\Application\Admin\GetAdminUseCase;
 use AppCore\Domain\AccessControl\Permission;
 use AppCore\Domain\Admin\AdminEmailAlreadyExistsException;
+use AppCore\Domain\AdminActivity\AdminActivity;
 use AppCore\Domain\Auth\AdminAuthenticatorInterface;
 use AppCore\Domain\Language\LanguageInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
@@ -17,6 +18,7 @@ use BEAR\RepositoryModule\Annotation\NoHttpCache;
 use BEAR\Resource\NullRenderer;
 use Koriym\HttpConstants\ResponseHeader;
 use Koriym\HttpConstants\StatusCode;
+use MyVendor\MyProject\Annotation\AdminActivityLog;
 use MyVendor\MyProject\Annotation\AdminGuard;
 use MyVendor\MyProject\Annotation\RequiredPermission;
 use MyVendor\MyProject\InputQuery\Admin\CreateEmailInput;
@@ -67,6 +69,7 @@ class Emails extends BaseAdminPage
 
     #[FormValidation]
     #[AdminGuard]
+    #[AdminActivityLog(AdminActivity::EmailAdd)]
     #[Transactional]
     public function onPost(
         #[Input]

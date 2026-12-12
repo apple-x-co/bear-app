@@ -140,12 +140,56 @@ graph TD;
 * **Throttling**: IP + URI ベースのレート制限
 * **`#[RateLimiter]` アトリビュート**: 柔軟なレート制限設定
 * **429 Too Many Requests**: 制限超過時の適切なレスポンス
+* **クライアント IP の判定**: レート制限や活動ログの IP は、環境変数 `CDN_PROVIDER_NAME` と `TRUST_X_FORWARDED_FOR` に合わせて判定します（「4. 環境変数の設定」を参照）
 
 #### アカウント保護
 
 * **ログイン試行制限**: 連続10回失敗でアカウントロック（30分間）
 * **パスワード保護**: 重要操作前のパスワード再確認（5分間有効）
 * **危険なパスワードのブラックリスト**: よく使われる脆弱なパスワードを禁止
+
+#### 活動ログ
+
+管理者の重要な操作を `admin_activity_logs` テーブルに、ユーザーの重要な操作を `user_activity_logs` テーブルに記録します。
+
+**管理者**
+
+| 記録する操作 | `activity` | 記録する場所 |
+|---|---|---|
+| ログイン | `login` | `AdminAuthentication`（`#[AdminLogin]`） |
+| ログアウト | `logout` | `AdminAuthentication`（`#[AdminLogout]`） |
+| パスワード再確認 | `password_confirm` | `AdminAuthentication`（`#[AdminVerifyPassword]`） |
+| パスワード変更 | `password_update` | `#[AdminActivityLog]` |
+| 退会 | `delete` | `#[AdminActivityLog]` |
+| メールアドレス追加 / 削除 | `email_add` / `email_delete` | `#[AdminActivityLog]` |
+
+**ユーザー**
+
+| 記録する操作 | `activity` | 記録する場所 |
+|---|---|---|
+| ログイン | `login` | `UserAuthentication`（`#[UserLogin]`） |
+| ログアウト | `logout` | `UserAuthentication`（`#[UserLogout]`） |
+
+ほかの操作を記録するときは `#[UserActivityLog]` を付けます（`#[AdminActivityLog]` と同じ使い方です）。今は `UserActivity` に `login` / `logout` しかないので、先に case を足してください。
+
+**共通**
+
+
+* **記録する内容**: 管理者 ID / ユーザー ID、操作、結果（`success` / `failure`）、リソース URI（`page://self/admin/login` の形。クエリは含めない）、IP アドレス、日時
+* **ログイン失敗**: 入力されたユーザー名が実在する管理者（ユーザー）のものならその ID を、そうでなければ NULL を記録します。ユーザー名の欄にパスワードを入れてしまうことがあるため、入力値そのものは記録しません
+* **結果の判定**: `#[AdminActivityLog]` / `#[UserActivityLog]` は、メソッドが例外を投げたら `failure`、それ以外は `success` と記録します。そのため、例外にならずに戻ってくる失敗（パスワード変更で現在のパスワードが違う、メールアドレスの重複など）は `success` になります
+* **新しい操作を記録する**: `AdminActivity` / `UserActivity`（`source/app/ddd/core/src/Domain/AdminActivity/`・`UserActivity/`）に case を足してから、アトリビュートに渡します
+* **効く場所**: `#[AdminActivityLog]` は `BaseAdminPage`、`#[UserActivityLog]` は `BaseUserPage` を継承したリソースのメソッドでだけ記録されます（`SessionAuthModule` でそのように結び付けているため）。App リソースなどに付けても記録されません
+* **アトリビュートの位置**: `#[FormValidation]`・`#[CloudflareTurnstile]`・`#[AdminPasswordProtect]` より下、`#[Transactional]` より上に書きます（入力エラーや再確認前のリダイレクトを記録しないため、ロールバックで失敗の記録が消えないため）
+
+```php
+#[FormValidation]
+#[AdminGuard]
+#[AdminActivityLog(AdminActivity::Delete)]
+#[Transactional]
+#[AdminLogout]
+public function onPost(...): static
+```
 
 #### 通知機能
 
@@ -237,6 +281,7 @@ graph TD;
 **実装済みドメイン**:
 - AccessControl（権限管理）
 - Admin（管理者）
+- AdminActivity（管理者の活動ログ）
 - AdminPermission（管理者権限）
 - AdminToken（トークン）
 - Auth（認証）
@@ -254,6 +299,7 @@ graph TD;
 - Uri（URIビルダー）
 - UrlSignature（URL署名）
 - User（ユーザー）
+- UserActivity（ユーザーの活動ログ）
 - VerificationCode（検証コード）
 
 #### 2. Application 層（アプリケーション層）
@@ -311,6 +357,8 @@ Ray.Aop を使用したアトリビュートベースのインターセプター
 **実装済みインターセプター**（12個）:
 - AdminAuthGuardian（認証チェック）
 - AdminAuthentication（ログイン・ログアウト）
+- AdminActivityRecorder（活動ログ）
+- UserActivityRecorder（活動ログ）
 - AdminPasswordProtector（パスワード保護）
 - AdminAuthorization（権限チェック）
 - CloudflareTurnstileVerification（ボット対策）
@@ -343,12 +391,14 @@ MySQL 8.0 以上
 | `admin_permissions` | 管理者権限（リソース・権限レベル）   |
 | `admin_tokens`      | Remember me トークン                 |
 | `admin_deletes`     | 削除済み管理者（論理削除）           |
+| `admin_activity_logs` | 管理者の活動ログ                   |
 
 #### ユーザー関連
 
 | テーブル名 | 説明               |
 |------------|--------------------|
 | `users`    | ユーザーアカウント |
+| `user_activity_logs` | ユーザーの活動ログ |
 
 #### メール関連
 
@@ -444,7 +494,7 @@ mysql -u your_user -p bear_app < source/app/var/schema/mysql/schema.sql
 
 ### 4. 環境変数の設定
 
-`.env.json` ファイルを作成し、データベース接続情報を設定します。
+`source/app/env.dist.json` をコピーして `source/app/env.json` を作成し、データベース接続情報などを設定します。
 
 ```json
 {
@@ -453,6 +503,19 @@ mysql -u your_user -p bear_app < source/app/var/schema/mysql/schema.sql
   "DB_PASS": "your_password"
 }
 ```
+
+#### クライアント IP の判定
+
+レート制限や活動ログに使うクライアントの IP は、次の 2 つの環境変数で判定のしかたを決めます。どちらも必須です。
+
+| 環境変数 | 値 | 意味 |
+|---|---|---|
+| `CDN_PROVIDER_NAME` | `none` / `amazon` / `cloudflare` | 前に置いている CDN。`amazon` なら `CloudFront-Viewer-Address`、`cloudflare` なら `CF-Connecting-IP` を使う |
+| `TRUST_X_FORWARDED_FOR` | `true` / `false` | ロードバランサー（ALB など）が付けた `X-Forwarded-For` の最後の IP を使うか |
+
+* **ロードバランサーの後ろで動かすときは `TRUST_X_FORWARDED_FOR` を `true` にします。** `false` のままだと、すべてのリクエストがロードバランサーの IP になり、レート制限を全員で共有してしまいます
+* **ロードバランサーがないときは `false` にします。** `X-Forwarded-For` はクライアントが好きに書けるので、`true` にすると、値を変えるだけでレート制限を避けられてしまいます
+* `env.json` に書かなかった項目は `env.dist.json` の値（`TRUST_X_FORWARDED_FOR` は `false`）で埋まるので、書き忘れても起動エラーになりません。ロードバランサーの後ろで動かすときは、必ず `true` を書いてください
 
 ### 5. Web サーバーの起動
 
