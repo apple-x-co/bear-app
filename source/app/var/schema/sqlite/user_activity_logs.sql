@@ -6,6 +6,6 @@ CREATE TABLE `user_activity_logs`
         `result` TEXT NOT NULL,
         `resource_uri` TEXT NOT NULL,
         `remote_ip` TEXT NOT NULL,
-        `created_at` TEXT NOT NULL
+        `created_date` TEXT NOT NULL
     )
 STRICT;
