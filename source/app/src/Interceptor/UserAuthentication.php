@@ -33,6 +33,7 @@ use MyVendor\MyProject\InputQuery\Customer\LoginUserInput;
 use Override;
 use Ray\Aop\MethodInterceptor;
 use Ray\Aop\MethodInvocation;
+use Throwable;
 
 use function array_filter;
 use function array_shift;
@@ -95,59 +96,28 @@ final readonly class UserAuthentication implements MethodInterceptor
         if ($input->isValid()) {
             try {
                 $this->authenticate($input);
-            } catch (AuraUsernameMissing $usernameMissing) {
+            } catch (Throwable $throwable) {
+                $class = match ($throwable::class) {
+                    AuraUsernameMissing::class => UsernameMissing::class,
+                    AuraPasswordMissing::class => PasswordMissing::class,
+                    AuraUsernameNotFound::class => UsernameNotFound::class,
+                    AuraMultipleMatches::class => MultipleMatches::class,
+                    AuraPasswordIncorrect::class => PasswordIncorrect::class,
+                    default => null,
+                };
+
+                if ($class === null) {
+                    throw $throwable;
+                }
+
                 $this->record($invocation, $this->findUserId($input->username), UserActivity::Login, UserActivityResult::Failure);
 
                 return call_user_func(
                     [$invocation->getThis(), $onFailure],
-                    new UsernameMissing(
-                        $usernameMissing->getMessage(),
-                        $usernameMissing->getCode(),
-                        $usernameMissing->getPrevious(),
-                    ),
-                );
-            } catch (AuraPasswordMissing $passwordMissing) {
-                $this->record($invocation, $this->findUserId($input->username), UserActivity::Login, UserActivityResult::Failure);
-
-                return call_user_func(
-                    [$invocation->getThis(), $onFailure],
-                    new PasswordMissing(
-                        $passwordMissing->getMessage(),
-                        $passwordMissing->getCode(),
-                        $passwordMissing->getPrevious(),
-                    ),
-                );
-            } catch (AuraUsernameNotFound $usernameNotFound) {
-                $this->record($invocation, $this->findUserId($input->username), UserActivity::Login, UserActivityResult::Failure);
-
-                return call_user_func(
-                    [$invocation->getThis(), $onFailure],
-                    new UsernameNotFound(
-                        $usernameNotFound->getMessage(),
-                        $usernameNotFound->getCode(),
-                        $usernameNotFound->getPrevious(),
-                    ),
-                );
-            } catch (AuraMultipleMatches $multipleMatches) {
-                $this->record($invocation, $this->findUserId($input->username), UserActivity::Login, UserActivityResult::Failure);
-
-                return call_user_func(
-                    [$invocation->getThis(), $onFailure],
-                    new MultipleMatches(
-                        $multipleMatches->getMessage(),
-                        $multipleMatches->getCode(),
-                        $multipleMatches->getPrevious(),
-                    ),
-                );
-            } catch (AuraPasswordIncorrect $passwordIncorrect) {
-                $this->record($invocation, $this->findUserId($input->username), UserActivity::Login, UserActivityResult::Failure);
-
-                return call_user_func(
-                    [$invocation->getThis(), $onFailure],
-                    new PasswordIncorrect(
-                        $passwordIncorrect->getMessage(),
-                        $passwordIncorrect->getCode(),
-                        $passwordIncorrect->getPrevious(),
+                    new $class(
+                        $throwable->getMessage(),
+                        $throwable->getCode(),
+                        $throwable->getPrevious(),
                     ),
                 );
             }
