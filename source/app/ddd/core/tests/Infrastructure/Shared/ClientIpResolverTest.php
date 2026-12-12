@@ -31,7 +31,7 @@ class ClientIpResolverTest extends TestCase
         $_SERVER = $this->originalServer;
     }
 
-    /** @return array<string, array{CdnProvider, array<string, string>, string|null}> */
+    /** @return array<string, array{0: CdnProvider, 1: array<string, string>, 2: string|null, 3?: bool}> */
     public static function provideResolve(): array
     {
         return [
@@ -109,18 +109,36 @@ class ClientIpResolverTest extends TestCase
                 ['REMOTE_ADDR' => 'not-an-ip'],
                 null,
             ],
+            'none: X-Forwarded-For を信頼しなければ REMOTE_ADDR' => [
+                CdnProvider::None,
+                ['HTTP_X_FORWARDED_FOR' => '192.0.2.97, 192.0.2.98', 'REMOTE_ADDR' => '203.0.113.2'],
+                '203.0.113.2',
+                false,
+            ],
+            'amazon: X-Forwarded-For を信頼しなくても CDN のヘッダーは使う' => [
+                CdnProvider::Amazon,
+                ['HTTP_CLOUDFRONT_VIEWER_ADDRESS' => '198.51.100.10:46532', 'HTTP_X_FORWARDED_FOR' => '192.0.2.97', 'REMOTE_ADDR' => '203.0.113.2'],
+                '198.51.100.10',
+                false,
+            ],
+            'amazon: X-Forwarded-For を信頼せず CDN のヘッダーも無ければ REMOTE_ADDR' => [
+                CdnProvider::Amazon,
+                ['HTTP_X_FORWARDED_FOR' => '192.0.2.97', 'REMOTE_ADDR' => '203.0.113.2'],
+                '203.0.113.2',
+                false,
+            ],
         ];
     }
 
     /** @param array<string, string> $server */
     #[DataProvider('provideResolve')]
-    public function testResolve(CdnProvider $cdnProvider, array $server, string|null $expected): void
+    public function testResolve(CdnProvider $cdnProvider, array $server, string|null $expected, bool $trustXForwardedFor = true): void
     {
         foreach ($server as $key => $value) {
             $_SERVER[$key] = $value;
         }
 
-        $resolver = new ClientIpResolver($cdnProvider);
+        $resolver = new ClientIpResolver($cdnProvider, $trustXForwardedFor);
 
         $this->assertSame($expected, $resolver->resolve());
     }

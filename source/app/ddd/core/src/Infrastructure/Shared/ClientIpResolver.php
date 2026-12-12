@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppCore\Infrastructure\Shared;
 
+use AppCore\Attribute\TrustXForwardedFor;
 use AppCore\Domain\Http\ClientIpResolverInterface;
 use Override;
 
@@ -20,6 +21,8 @@ final class ClientIpResolver implements ClientIpResolverInterface
 {
     public function __construct(
         private CdnProvider $cdnProvider,
+        #[TrustXForwardedFor]
+        private bool $trustXForwardedFor,
     ) {
     }
 
@@ -30,8 +33,9 @@ final class ClientIpResolver implements ClientIpResolverInterface
      * - cloudflare: Cloudflare が付ける CF-Connecting-IP を使う
      * - none: CDN のヘッダーは見ない（クライアントが偽造できるため）
      *
-     * CDN のヘッダーが無いときは X-Forwarded-For を見る。X-Forwarded-For は、クライアントが付けた値の後ろに
-     * ALB が本当の接続元の IP を足すので、偽造できる先頭ではなく、ALB が足した最後の 1 つを使う。
+     * CDN のヘッダーが無いときは、TRUST_X_FORWARDED_FOR が true なら X-Forwarded-For を見る。X-Forwarded-For は、
+     * クライアントが付けた値の後ろに ALB が本当の接続元の IP を足すので、偽造できる先頭ではなく、ALB が足した最後の 1 つを使う。
+     * ロードバランサーを置かない環境では、X-Forwarded-For はクライアントが好きに書けるので、TRUST_X_FORWARDED_FOR を false にする。
      * どちらも無いときは REMOTE_ADDR を使う
      *
      * ヘッダーはクライアントが好きな文字列を入れられるので、IP アドレスの形でなければ null を返す
@@ -54,7 +58,7 @@ final class ClientIpResolver implements ClientIpResolverInterface
             return $this->validate($cdnIp);
         }
 
-        $forwardedFor = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null;
+        $forwardedFor = $this->trustXForwardedFor ? $_SERVER['HTTP_X_FORWARDED_FOR'] ?? null : null;
         if ($forwardedFor !== null) {
             $ips = explode(',', $forwardedFor);
 

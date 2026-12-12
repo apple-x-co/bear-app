@@ -140,6 +140,7 @@ graph TD;
 * **Throttling**: IP + URI ベースのレート制限
 * **`#[RateLimiter]` アトリビュート**: 柔軟なレート制限設定
 * **429 Too Many Requests**: 制限超過時の適切なレスポンス
+* **クライアント IP の判定**: レート制限や活動ログの IP は、環境変数 `CDN_PROVIDER_NAME` と `TRUST_X_FORWARDED_FOR` に合わせて判定します（「4. 環境変数の設定」を参照）
 
 #### アカウント保護
 
@@ -493,7 +494,7 @@ mysql -u your_user -p bear_app < source/app/var/schema/mysql/schema.sql
 
 ### 4. 環境変数の設定
 
-`.env.json` ファイルを作成し、データベース接続情報を設定します。
+`source/app/env.dist.json` をコピーして `source/app/env.json` を作成し、データベース接続情報などを設定します。
 
 ```json
 {
@@ -502,6 +503,19 @@ mysql -u your_user -p bear_app < source/app/var/schema/mysql/schema.sql
   "DB_PASS": "your_password"
 }
 ```
+
+#### クライアント IP の判定
+
+レート制限や活動ログに使うクライアントの IP は、次の 2 つの環境変数で判定のしかたを決めます。どちらも必須です。
+
+| 環境変数 | 値 | 意味 |
+|---|---|---|
+| `CDN_PROVIDER_NAME` | `none` / `amazon` / `cloudflare` | 前に置いている CDN。`amazon` なら `CloudFront-Viewer-Address`、`cloudflare` なら `CF-Connecting-IP` を使う |
+| `TRUST_X_FORWARDED_FOR` | `true` / `false` | ロードバランサー（ALB など）が付けた `X-Forwarded-For` の最後の IP を使うか |
+
+* **ロードバランサーの後ろで動かすときは `TRUST_X_FORWARDED_FOR` を `true` にします。** `false` のままだと、すべてのリクエストがロードバランサーの IP になり、レート制限を全員で共有してしまいます
+* **ロードバランサーがないときは `false` にします。** `X-Forwarded-For` はクライアントが好きに書けるので、`true` にすると、値を変えるだけでレート制限を避けられてしまいます
+* `env.json` に書かなかった項目は `env.dist.json` の値（`TRUST_X_FORWARDED_FOR` は `false`）で埋まるので、書き忘れても起動エラーになりません。ロードバランサーの後ろで動かすときは、必ず `true` を書いてください
 
 ### 5. Web サーバーの起動
 

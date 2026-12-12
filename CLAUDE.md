@@ -457,8 +457,8 @@ composer dump-autoload
 ### 2. データベース接続エラー
 
 ```bash
-# .env.json の確認
-cat .env.json
+# env.json の確認
+cat source/app/env.json
 
 # データベース接続テスト
 mysql -u your_user -p your_database
