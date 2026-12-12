@@ -44,7 +44,7 @@ final readonly class UserActivityRecorder implements MethodInterceptor
 
         // クエリには POST された値（パスワードなど）が入るので付けない
         $resourceUri = "{$ro->uri->scheme}://{$ro->uri->host}{$ro->uri->path}";
-        $userId = $this->authenticator->isValid() ? $this->authenticator->getIdentity()->id : null;
+        $userId = $this->authenticator->getUserId();
 
         try {
             $result = $invocation->proceed();

@@ -122,7 +122,7 @@ final readonly class UserAuthentication implements MethodInterceptor
                 );
             }
 
-            $this->record($invocation, $this->authenticator->getIdentity()->id, UserActivity::Login, UserActivityResult::Success);
+            $this->record($invocation, $this->authenticator->getUserId(), UserActivity::Login, UserActivityResult::Success);
 
             $user = $this->userRepository->findByUsername($input->username);
             $user = $user->withLoggedIn(new DateTimeImmutable());
@@ -171,7 +171,7 @@ final readonly class UserAuthentication implements MethodInterceptor
     private function logout(MethodInvocation $invocation): mixed
     {
         // ログアウトするとセッションから消えるので、先に取っておく
-        $userId = $this->authenticator->isValid() ? $this->authenticator->getIdentity()->id : null;
+        $userId = $this->authenticator->getUserId();
 
         $this->authenticator->logout();
 
@@ -196,7 +196,9 @@ final readonly class UserAuthentication implements MethodInterceptor
      */
     private function findUserId(string $username): int|null
     {
-        return $this->userQuery->itemByUsername($username)?->id;
+        $row = $this->userQuery->idByUsername($username);
+
+        return $row === null ? null : (int) $row['id'];
     }
 
     /** @param MethodInvocation<ResourceObject> $invocation */

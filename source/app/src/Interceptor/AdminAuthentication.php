@@ -315,7 +315,9 @@ final readonly class AdminAuthentication implements MethodInterceptor
      */
     private function findAdminId(string $username): int|null
     {
-        return $this->adminQuery->itemByUsername($username)?->id;
+        $row = $this->adminQuery->idByUsername($username);
+
+        return $row === null ? null : (int) $row['id'];
     }
 
     /** @param MethodInvocation<ResourceObject> $invocation */
