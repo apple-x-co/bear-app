@@ -6,8 +6,8 @@ CREATE TABLE `throttles`
         `iteration_count` INTEGER NOT NULL,
         `max_attempts` INTEGER NOT NULL,
         `interval` TEXT NOT NULL,
-        `expire_at` TEXT NOT NULL,
-        `created_at` TEXT NOT NULL,
-        `updated_at` TEXT NOT NULL
+        `expire_date` TEXT NOT NULL,
+        `created_date` TEXT NOT NULL,
+        `updated_date` TEXT NOT NULL
     )
 STRICT;

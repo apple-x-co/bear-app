@@ -7,8 +7,10 @@ namespace MyVendor\MyProject\Resource\Page\Admin\Settings;
 use AppCore\Application\Admin\DeleteAdminInputData;
 use AppCore\Application\Admin\DeleteAdminUseCase;
 use AppCore\Domain\AccessControl\Permission;
+use AppCore\Domain\AdminActivity\AdminActivity;
 use AppCore\Domain\Auth\AdminAuthenticatorInterface;
 use BEAR\RepositoryModule\Annotation\NoHttpCache;
+use MyVendor\MyProject\Annotation\AdminActivityLog;
 use MyVendor\MyProject\Annotation\AdminGuard;
 use MyVendor\MyProject\Annotation\AdminLogout;
 use MyVendor\MyProject\Annotation\AdminPasswordProtect;
@@ -48,6 +50,7 @@ class Delete extends BaseAdminPage
     /** @SuppressWarnings("PHPMD.UnusedFormalParameter") */
     #[FormValidation]
     #[AdminGuard]
+    #[AdminActivityLog(AdminActivity::Delete)]
     #[Transactional]
     #[AdminLogout]
     public function onPost(

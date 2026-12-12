@@ -7,6 +7,7 @@ namespace MyVendor\MyProject\Resource\Page\Admin\Settings;
 use AppCore\Application\Admin\UpdateAdminPasswordInputData;
 use AppCore\Application\Admin\UpdateAdminPasswordUseCase;
 use AppCore\Domain\AccessControl\Permission;
+use AppCore\Domain\AdminActivity\AdminActivity;
 use AppCore\Domain\Auth\AdminAuthenticatorInterface;
 use AppCore\Domain\Auth\AuthenticationException;
 use AppCore\Domain\Auth\PasswordIncorrect;
@@ -16,6 +17,7 @@ use BEAR\RepositoryModule\Annotation\NoHttpCache;
 use BEAR\Resource\NullRenderer;
 use Koriym\HttpConstants\ResponseHeader;
 use Koriym\HttpConstants\StatusCode;
+use MyVendor\MyProject\Annotation\AdminActivityLog;
 use MyVendor\MyProject\Annotation\AdminGuard;
 use MyVendor\MyProject\Annotation\AdminPasswordProtect;
 use MyVendor\MyProject\Annotation\RequiredPermission;
@@ -57,6 +59,7 @@ class Password extends BaseAdminPage
     #[FormValidation]
     #[AdminGuard]
     #[AdminPasswordProtect]
+    #[AdminActivityLog(AdminActivity::PasswordUpdate)]
     public function onPost(
         #[Input]
         UpdatePasswordInput $input,

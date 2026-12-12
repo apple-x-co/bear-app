@@ -229,6 +229,21 @@ final readonly class UserAuthenticator implements UserAuthenticatorInterface
         return $this->authFactory->newInstance()->getUserName();
     }
 
+    /** @return positive-int|null */
+    #[Override]
+    public function getUserId(): int|null
+    {
+        $userData = $this->getUserData();
+        if (isset($userData['id'])) {
+            $userId = (int) $userData['id'];
+            assert($userId > 0);
+
+            return $userId;
+        }
+
+        return null;
+    }
+
     /** {@inheritdoc} */
     #[Override]
     public function getUserData(): array

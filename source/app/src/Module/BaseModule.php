@@ -19,6 +19,7 @@ use AppCore\Attribute\LangOverrideDir;
 use AppCore\Attribute\PublicBaseUrl;
 use AppCore\Attribute\PublicStaticBaseUrl;
 use AppCore\Attribute\ServiceName;
+use AppCore\Attribute\TrustXForwardedFor;
 use AppCore\Domain\Admin\AdminEmailAddressCheckerInterface;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
 use AppCore\Domain\AdminPermission\AdminPermissionRepositoryInterface;
@@ -131,6 +132,7 @@ final class BaseModule extends AbstractModule
         $this->bind(UrlSignatureEncrypterInterface::class)->to(UrlSignatureEncrypter::class)->in(Scope::SINGLETON);
 
         $this->bind(CdnProvider::class)->toInstance(CdnProvider::from((string) getenv('CDN_PROVIDER_NAME')));
+        $this->bind()->annotatedWith(TrustXForwardedFor::class)->toInstance(getenv('TRUST_X_FORWARDED_FOR') === 'true');
     }
 
     public function language(): void
