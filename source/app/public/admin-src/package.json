@@ -6,9 +6,9 @@
     "@rollup/plugin-terser": "^1.1.0",
     "@tailwindcss/cli": "^4.3.5",
     "@tailwindcss/forms": "^0.5.11",
-    "rollup": "^4.70.0",
+    "rollup": "^4.70.1",
     "rollup-plugin-sass": "^1.15.3",
-    "sass": "^1.108.2",
+    "sass": "^1.109.0",
     "tailwindcss": "^4.3.5"
   },
   "engines": {
