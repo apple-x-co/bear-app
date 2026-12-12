@@ -147,6 +147,33 @@ graph TD;
 * **パスワード保護**: 重要操作前のパスワード再確認（5分間有効）
 * **危険なパスワードのブラックリスト**: よく使われる脆弱なパスワードを禁止
 
+#### 活動ログ
+
+管理者の重要な操作を `admin_activity_logs` テーブルに記録します。
+
+| 記録する操作 | `activity` | 記録する場所 |
+|---|---|---|
+| ログイン | `login` | `AdminAuthentication`（`#[AdminLogin]`） |
+| ログアウト | `logout` | `AdminAuthentication`（`#[AdminLogout]`） |
+| パスワード再確認 | `password_confirm` | `AdminAuthentication`（`#[AdminVerifyPassword]`） |
+| パスワード変更 | `password_update` | `#[AdminActivityLog]` |
+| 退会 | `delete` | `#[AdminActivityLog]` |
+| メールアドレス追加 / 削除 | `email_add` / `email_delete` | `#[AdminActivityLog]` |
+
+* **記録する内容**: 管理者 ID、操作、結果（`success` / `failure`）、リソース URI（`page://self/admin/login` の形。クエリは含めない）、IP アドレス、日時
+* **ログイン失敗**: 入力されたユーザー名が実在する管理者のものならその ID を、そうでなければ NULL を記録します。ユーザー名の欄にパスワードを入れてしまうことがあるため、入力値そのものは記録しません
+* **結果の判定**: `#[AdminActivityLog]` は、メソッドが例外を投げたら `failure`、それ以外は `success` と記録します。そのため、例外にならずに戻ってくる失敗（パスワード変更で現在のパスワードが違う、メールアドレスの重複など）は `success` になります
+* **アトリビュートの位置**: `#[FormValidation]`・`#[CloudflareTurnstile]`・`#[AdminPasswordProtect]` より下、`#[Transactional]` より上に書きます（入力エラーや再確認前のリダイレクトを記録しないため、ロールバックで失敗の記録が消えないため）
+
+```php
+#[FormValidation]
+#[AdminGuard]
+#[AdminActivityLog(AdminActivity::Delete)]
+#[Transactional]
+#[AdminLogout]
+public function onPost(...): static
+```
+
 #### 通知機能
 
 * **パスワード変更通知**: パスワード変更時にメール通知
@@ -237,6 +264,7 @@ graph TD;
 **実装済みドメイン**:
 - AccessControl（権限管理）
 - Admin（管理者）
+- AdminActivity（管理者の活動ログ）
 - AdminPermission（管理者権限）
 - AdminToken（トークン）
 - Auth（認証）
@@ -311,6 +339,7 @@ Ray.Aop を使用したアトリビュートベースのインターセプター
 **実装済みインターセプター**（12個）:
 - AdminAuthGuardian（認証チェック）
 - AdminAuthentication（ログイン・ログアウト）
+- AdminActivityRecorder（活動ログ）
 - AdminPasswordProtector（パスワード保護）
 - AdminAuthorization（権限チェック）
 - CloudflareTurnstileVerification（ボット対策）
@@ -343,6 +372,7 @@ MySQL 8.0 以上
 | `admin_permissions` | 管理者権限（リソース・権限レベル）   |
 | `admin_tokens`      | Remember me トークン                 |
 | `admin_deletes`     | 削除済み管理者（論理削除）           |
+| `admin_activity_logs` | 管理者の活動ログ                   |
 
 #### ユーザー関連
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MyVendor\MyProject\Interceptor;
 
+use AppCore\Domain\AdminActivity\AdminActivity;
+use AppCore\Domain\AdminActivity\AdminActivityResult;
 use AppCore\Domain\Auth\AdminAuthenticatorInterface;
 use AppCore\Domain\Auth\AdminPasswordLocking;
 use AppCore\Domain\Auth\MaxAttemptsExceeded;
@@ -14,9 +16,10 @@ use AppCore\Domain\Auth\PasswordMissing;
 use AppCore\Domain\Auth\UsernameMissing;
 use AppCore\Domain\Auth\UsernameNotFound;
 use AppCore\Domain\Http\ClientIpResolverInterface;
-use AppCore\Domain\LoggerInterface;
 use AppCore\Domain\Session\SessionInterface;
 use AppCore\Domain\Throttle\ThrottlingHandlerInterface;
+use AppCore\Infrastructure\Query\AdminActivityLogCommandInterface;
+use AppCore\Infrastructure\Query\AdminQueryInterface;
 use Aura\Auth\Exception\MultipleMatches as AuraMultipleMatches;
 use Aura\Auth\Exception\PasswordIncorrect as AuraPasswordIncorrect;
 use Aura\Auth\Exception\PasswordMissing as AuraPasswordMissing;
@@ -52,12 +55,12 @@ use function is_string;
 final readonly class AdminAuthentication implements MethodInterceptor
 {
     public function __construct(
+        private AdminActivityLogCommandInterface $activityLogCommand,
+        private AdminQueryInterface $adminQuery,
         #[Named('admin_auth_attempt_interval')]
         private string $attemptInterval,
         private AdminAuthenticatorInterface $authenticator,
         private ClientIpResolverInterface $clientIpResolver,
-        #[Named('admin')]
-        private LoggerInterface $logger,
         #[Named('admin_auth_max_attempts')]
         private int $maxAttempts,
         private SessionInterface $session,
@@ -120,6 +123,8 @@ final readonly class AdminAuthentication implements MethodInterceptor
 
             // ログインを試す前に数え、成功したら clear() で戻す（先に判定すると、同時に来た試行がすべて判定をすり抜ける）
             if ($this->throttlingHandler->countUp($throttleKey, $clientIp, $this->attemptInterval, $this->maxAttempts)) {
+                $this->record($invocation, $this->findAdminId($input->username), AdminActivity::Login, AdminActivityResult::Failure);
+
                 return call_user_func(
                     [$invocation->getThis(), $onFailure],
                     new MaxAttemptsExceeded(),
@@ -146,6 +151,8 @@ final readonly class AdminAuthentication implements MethodInterceptor
                     throw $throwable;
                 }
 
+                $this->record($invocation, $this->findAdminId($input->username), AdminActivity::Login, AdminActivityResult::Failure);
+
                 return call_user_func(
                     [$invocation->getThis(), $onFailure],
                     new $class(
@@ -156,7 +163,7 @@ final readonly class AdminAuthentication implements MethodInterceptor
                 );
             }
 
-            $this->logger->log('[logged] ' . $input->username);
+            $this->record($invocation, $this->authenticator->getUserId(), AdminActivity::Login, AdminActivityResult::Success);
 
             $this->throttlingHandler->clear($throttleKey);
 
@@ -206,10 +213,15 @@ final readonly class AdminAuthentication implements MethodInterceptor
         $this->session->set('admin_protect.locking', AdminPasswordLocking::Locked->name);
         $this->session->set('admin_protect.expire', '0');
 
+        // ログアウトするとセッションから消えるので、先に取っておく
+        $adminId = $this->authenticator->getUserId();
+
         $ro = $invocation->proceed();
         assert($ro instanceof ResourceObject);
 
         $this->authenticator->logout();
+
+        $this->record($invocation, $adminId, AdminActivity::Logout, AdminActivityResult::Success);
 
         $ro->setRenderer(new NullRenderer());
         $ro->code = StatusCode::FOUND;
@@ -254,6 +266,8 @@ final readonly class AdminAuthentication implements MethodInterceptor
                     $input->password,
                 );
             } catch (AuraPasswordIncorrect $passwordIncorrect) {
+                $this->record($invocation, $this->authenticator->getUserId(), AdminActivity::PasswordConfirm, AdminActivityResult::Failure);
+
                 return call_user_func(
                     [$invocation->getThis(), $onFailure],
                     new PasswordIncorrect(
@@ -269,6 +283,8 @@ final readonly class AdminAuthentication implements MethodInterceptor
             $this->session->set('admin_protect.continue', '');
             $this->session->set('admin_protect.locking', AdminPasswordLocking::Unlocked->name);
             $this->session->set('admin_protect.expire', (string) $expire);
+
+            $this->record($invocation, $this->authenticator->getUserId(), AdminActivity::PasswordConfirm, AdminActivityResult::Success);
 
             $ro = $invocation->proceed();
             assert($ro instanceof ResourceObject);
@@ -289,6 +305,35 @@ final readonly class AdminAuthentication implements MethodInterceptor
         return call_user_func(
             [$invocation->getThis(), $onFailure],
             new PasswordIncorrect(),
+        );
+    }
+
+    /**
+     * 入力されたユーザー名が実在する管理者のものなら、その ID を返す
+     *
+     * ユーザー名の欄にパスワードを入れてしまうこともあるので、入力値そのものは記録しない
+     */
+    private function findAdminId(string $username): int|null
+    {
+        return $this->adminQuery->itemByUsername($username)?->id;
+    }
+
+    /** @param MethodInvocation<ResourceObject> $invocation */
+    private function record(
+        MethodInvocation $invocation,
+        int|null $adminId,
+        AdminActivity $activity,
+        AdminActivityResult $result,
+    ): void {
+        // クエリには POST された値（パスワードなど）が入るので付けない
+        $uri = $invocation->getThis()->uri;
+
+        $this->activityLogCommand->add(
+            $adminId,
+            $activity,
+            $result,
+            "{$uri->scheme}://{$uri->host}{$uri->path}",
+            $this->clientIpResolver->resolve() ?? '',
         );
     }
 }

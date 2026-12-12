@@ -8,12 +8,14 @@ use AppCore\Application\Admin\DeleteAdminEmailInputData;
 use AppCore\Application\Admin\DeleteAdminEmailUseCase;
 use AppCore\Domain\AccessControl\Permission;
 use AppCore\Domain\Admin\VerifiedAdminEmailRequiredException;
+use AppCore\Domain\AdminActivity\AdminActivity;
 use AppCore\Domain\Auth\AdminAuthenticatorInterface;
 use AppCore\Domain\Language\LanguageInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use BEAR\Resource\NullRenderer;
 use Koriym\HttpConstants\ResponseHeader;
 use Koriym\HttpConstants\StatusCode;
+use MyVendor\MyProject\Annotation\AdminActivityLog;
 use MyVendor\MyProject\Annotation\AdminGuard;
 use MyVendor\MyProject\Annotation\RequiredPermission;
 use MyVendor\MyProject\InputQuery\Admin\DeleteEmailInput;
@@ -38,6 +40,7 @@ class Delete extends BaseAdminPage
 
     #[AdminGuard]
     #[RequiredPermission('settings', Permission::Read)]
+    #[AdminActivityLog(AdminActivity::EmailDelete)]
     #[Transactional]
     public function onPost(
         #[Input]

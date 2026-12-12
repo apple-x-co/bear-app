@@ -101,6 +101,19 @@ Resource メソッドでアトリビュートを使う場合、以下の順序�
 public function onGet(): static
 ```
 
+* インターセプターは、`annotatedWith` で結び付けたものだけが**上に書いたアトリビュートから順に外側**になります（`logicalOr` などで結び付けたもの、例えば `#[AdminLogin]` / `#[AdminLogout]` は常に一番内側）
+* ログイン・ログアウト・パスワード再確認は `AdminAuthentication`（`#[AdminLogin]` / `#[AdminLogout]` / `#[AdminVerifyPassword]`）が活動ログに記録します。これらには `#[AdminActivityLog]` を付けません
+* `#[AdminActivityLog]`（管理者の活動ログ）は、`#[FormValidation]`・`#[CloudflareTurnstile]`・`#[AdminPasswordProtect]` より**下**、`#[Transactional]` より**上**に書きます。入力エラーや再確認前のリダイレクトを「成功」と記録しないため、またロールバックで失敗の記録が消えないためです
+
+```php
+#[FormValidation]
+#[AdminGuard]
+#[AdminActivityLog(AdminActivity::Delete)]
+#[Transactional]
+#[AdminLogout]
+public function onPost(...): static
+```
+
 ### 4. ファイル配置ルール
 
 #### 新しい Domain を追加する場合

@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace MyVendor\MyProject\Resource\Page\Admin;
 
+use AppCore\Domain\Auth\AdminAuthenticatorInterface;
 use AppCore\Domain\Auth\AuthenticationException;
 use AppCore\Domain\Captcha\CaptchaException;
 use BEAR\RepositoryModule\Annotation\NoHttpCache;
+use BEAR\Resource\NullRenderer;
+use Koriym\HttpConstants\ResponseHeader;
+use Koriym\HttpConstants\StatusCode;
 use MyVendor\MyProject\Annotation\AdminLogin;
 use MyVendor\MyProject\Annotation\CloudflareTurnstile;
 use MyVendor\MyProject\InputQuery\Admin\LoginUserInput;
@@ -21,6 +25,7 @@ use Ray\WebFormModule\FormInterface;
 class Login extends BaseAdminPage
 {
     public function __construct(
+        private readonly AdminAuthenticatorInterface $adminAuthenticator,
         #[Named('admin_login_form')]
         protected readonly FormInterface $form,
     ) {
@@ -29,6 +34,12 @@ class Login extends BaseAdminPage
 
     public function onGet(): static
     {
+        if ($this->adminAuthenticator->isValid()) {
+            $this->renderer = new NullRenderer();
+            $this->code = StatusCode::FOUND;
+            $this->headers = [ResponseHeader::LOCATION => $this->adminAuthenticator->getAuthRedirect()];
+        }
+
         return $this;
     }
 
