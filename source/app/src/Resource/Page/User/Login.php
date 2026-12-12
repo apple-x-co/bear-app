@@ -6,6 +6,7 @@ namespace MyVendor\MyProject\Resource\Page\User;
 
 use AppCore\Domain\Auth\AuthenticationException;
 use BEAR\RepositoryModule\Annotation\NoHttpCache;
+use MyVendor\MyProject\Annotation\RateLimiter;
 use MyVendor\MyProject\Annotation\UserLogin;
 use MyVendor\MyProject\InputQuery\Customer\LoginUserInput;
 use MyVendor\MyProject\Resource\Page\BaseUserPage;
@@ -32,6 +33,7 @@ class Login extends BaseUserPage
 
     /** @SuppressWarnings("PHPMD.UnusedFormalParameter") */
     #[FormValidation]
+    #[RateLimiter]
     #[UserLogin]
     public function onPost(
         #[Input]
