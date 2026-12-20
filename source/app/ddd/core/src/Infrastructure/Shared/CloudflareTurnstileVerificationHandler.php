@@ -75,7 +75,7 @@ final class CloudflareTurnstileVerificationHandler implements CloudflareTurnstil
 
         curl_setopt_array($curl, $options);
         $response = (string) curl_exec($curl);
-        $code = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
+        $code = curl_getinfo($curl, CURLINFO_HTTP_CODE);
 
         if ($code !== 200) {
             throw new CaptchaTokenMissing();
