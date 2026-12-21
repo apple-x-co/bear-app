@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AppCore\Domain\Admin;
 
-use AppCore\Exception\RuntimeException;
+use AppCore\Exception\NotFoundException;
 
-final class AdminNotFoundException extends RuntimeException
+final class AdminNotFoundException extends NotFoundException
 {
 }

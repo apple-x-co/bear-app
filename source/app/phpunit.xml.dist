@@ -14,6 +14,9 @@
     <testsuite name="form">
       <directory>tests/Form</directory>
     </testsuite>
+    <testsuite name="provide">
+      <directory>tests/Provide</directory>
+    </testsuite>
     <testsuite name="bear-app-core">
       <directory suffix=".php">ddd/core/tests</directory>
     </testsuite>

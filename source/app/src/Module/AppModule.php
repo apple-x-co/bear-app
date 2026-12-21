@@ -61,6 +61,10 @@ final class AppModule extends AbstractAppModule
 
         $this->install(new BaseModule($this->appMeta->appDir));
 
+        // PackageModule（の中の SundayModule）も ThrowableHandlerInterface を束縛する。
+        // 同じモジュール内の install() は先に束縛したものが残るので、PackageModule より前に書く
+        $this->install(new AppErrorModule());
+
         $this->install(new PackageModule());
 
         $this->install(new DefaultModule());
