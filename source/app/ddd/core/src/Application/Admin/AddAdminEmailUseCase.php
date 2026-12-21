@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace AppCore\Application\Admin;
 
-use AppCore\Attribute\AdminBaseUrl;
 use AppCore\Domain\Admin\AdminEmailAddressCheckerInterface;
 use AppCore\Domain\Admin\AdminEmailAlreadyExistsException;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
@@ -15,8 +14,8 @@ use AppCore\Domain\Mail\Address;
 use AppCore\Domain\Mail\AddressInterface;
 use AppCore\Domain\Mail\Email;
 use AppCore\Domain\Mail\TransportInterface;
+use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
-use BEAR\Sunday\Extension\Router\RouterInterface;
 use DateTimeImmutable;
 use Ray\Di\Di\Named;
 use Throwable;
@@ -28,15 +27,13 @@ final readonly class AddAdminEmailUseCase
     public function __construct(
         #[Named('admin')]
         private AddressInterface $adminAddress,
-        #[AdminBaseUrl]
-        private string $adminBaseUrl,
         private AdminEmailAddressCheckerInterface $adminEmailAddressChecker,
         private AdminRepositoryInterface $adminRepository,
         #[Named('admin')]
         private LoggerInterface $logger,
         #[Named('SMTP')]
         private TransportInterface $transport,
-        private RouterInterface $router,
+        private AdminUriBuilderInterface $adminUriBuilder,
         private UrlSignatureEncrypterInterface $urlSignatureEncrypter,
     ) {
     }
@@ -69,11 +66,7 @@ final readonly class AddAdminEmailUseCase
                 ->setTemplateVars([
                     'displayName' => $admin->displayName,
                     'expiresAt' => $expiresAt,
-                    'adminBaseUrl' => $this->adminBaseUrl,
-                    'verificationPathName' => $this->router->generate(
-                        '/admin/email-verify',
-                        ['signature' => $encrypted],
-                    ),
+                    'verificationUrl' => $this->verificationUrl($encrypted),
                 ]),
         );
 
@@ -104,5 +97,18 @@ final readonly class AddAdminEmailUseCase
         } catch (Throwable $throwable) {
             $this->logger->log((string) $throwable);
         }
+    }
+
+    /**
+     * Eメールアドレス確認用の URL
+     *
+     * Psalm は PSR-7 の UriInterface::__toString() を外部入力として扱う。
+     * この URL はサーバーで組み立てたもので、テンプレートの extract() に渡しても変数を書き換えないので、taint を外す。
+     *
+     * @psalm-taint-escape extract
+     */
+    private function verificationUrl(string $signature): string
+    {
+        return (string) $this->adminUriBuilder->build('/email-verify', ['signature' => $signature]);
     }
 }

@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace AppCore\Application\Admin;
 
-use AppCore\Attribute\AdminBaseUrl;
 use AppCore\Domain\Mail\Address;
 use AppCore\Domain\Mail\AddressInterface;
 use AppCore\Domain\Mail\Email;
 use AppCore\Domain\Mail\TransportInterface;
 use AppCore\Domain\SecureRandom\SecureRandomInterface;
+use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\UrlSignature;
 use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
 use AppCore\Infrastructure\Query\AdminQueryInterface;
 use AppCore\Infrastructure\Query\VerificationCodeCommandInterface;
-use BEAR\Sunday\Extension\Router\RouterInterface;
 use DateTimeImmutable;
 use Ray\Di\Di\Named;
 
@@ -25,13 +24,11 @@ final readonly class ForgotAdminPasswordUseCase
     public function __construct(
         #[Named('admin')]
         private AddressInterface $adminAddress,
-        #[AdminBaseUrl]
-        private string $adminBaseUrl,
         private AdminQueryInterface $adminQuery,
         private SecureRandomInterface $secureRandom,
         #[Named('SMTP')]
         private TransportInterface $transport,
-        private RouterInterface $router,
+        private AdminUriBuilderInterface $adminUriBuilder,
         private VerificationCodeCommandInterface $verificationCodeCommand,
         private UrlSignatureEncrypterInterface $urlSignatureEncrypter,
     ) {
@@ -66,8 +63,8 @@ final readonly class ForgotAdminPasswordUseCase
 
         $array = $this->verificationCodeCommand->add(
             $inputData->emailAddress,
-            $this->adminBaseUrl . (string) $this->router->generate(
-                '/admin/reset-password',
+            (string) $this->adminUriBuilder->build(
+                '/reset-password',
                 ['signature' => $encrypted],
             ),
             (string) $code,
@@ -75,7 +72,7 @@ final readonly class ForgotAdminPasswordUseCase
         );
 
         return new ForgotAdminPasswordOutputData(
-            (string) $this->router->generate('/admin/code-verify', ['uuid' => $array['uuid']]),
+            (string) $this->adminUriBuilder->build('/code-verify', ['uuid' => $array['uuid']]),
         );
     }
 }
