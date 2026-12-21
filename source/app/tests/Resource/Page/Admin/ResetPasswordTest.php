@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyVendor\MyProject\Resource\Page\Admin;
 
 use AppCore\Domain\Auth\AdminContextInterface;
+use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\UrlSignature;
 use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
 use BEAR\Resource\ResourceInterface;
@@ -31,7 +32,7 @@ final class ResetPasswordTest extends TestCase
         $ro = $this->resource->get('page://self/admin/reset-password', ['signature' => 'broken']);
 
         $this->assertSame(303, $ro->code);
-        $this->assertStringEndsWith('/error', $ro->headers['Location']);
+        $this->assertSame($this->errorUrl(), $ro->headers['Location']);
         $this->assertSame('admin.reset_password.decrypt_error', $this->errorMessage());
     }
 
@@ -40,7 +41,7 @@ final class ResetPasswordTest extends TestCase
         $ro = $this->resource->get('page://self/admin/reset-password', ['signature' => $this->expiredSignature()]);
 
         $this->assertSame(303, $ro->code);
-        $this->assertStringEndsWith('/error', $ro->headers['Location']);
+        $this->assertSame($this->errorUrl(), $ro->headers['Location']);
         $this->assertSame('admin.reset_password.expired', $this->errorMessage());
     }
 
@@ -49,6 +50,12 @@ final class ResetPasswordTest extends TestCase
         $encrypter = $this->injector->getInstance(UrlSignatureEncrypterInterface::class);
 
         return $encrypter->encrypt(new UrlSignature(new DateTimeImmutable('-1 minute'), 'admin@example.com'));
+    }
+
+    /** 設定したベース URL（ADMIN_BASE_URL）を含む、エラー画面の URL */
+    private function errorUrl(): string
+    {
+        return (string) $this->injector->getInstance(AdminUriBuilderInterface::class)->build('/error');
     }
 
     private function errorMessage(): mixed

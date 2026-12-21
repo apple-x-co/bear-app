@@ -23,6 +23,7 @@ final class AppThrowableHandlerTest extends TestCase
 {
     private ResourceObject|null $transferred = null;
     private Exception|null $delegated = null; // phpcs:ignore SlevomatCodingStandard.Exceptions.ReferenceThrowableOnly.ReferencedGeneralException
+    private bool $fallbackTransferred = false;
     private AppThrowableHandler $handler;
 
     #[Override]
@@ -41,9 +42,11 @@ final class AppThrowableHandlerTest extends TestCase
                 $this->ro = $ro;
             }
         };
-        $fallback = new class ($this->delegated) implements ErrorInterface {
-            public function __construct(private Exception|null &$e) // phpcs:ignore SlevomatCodingStandard.Exceptions.ReferenceThrowableOnly.ReferencedGeneralException
-            {
+        $fallback = new class ($this->delegated, $this->fallbackTransferred) implements ErrorInterface {
+            public function __construct(
+                private Exception|null &$e, // phpcs:ignore SlevomatCodingStandard.Exceptions.ReferenceThrowableOnly.ReferencedGeneralException
+                private bool &$transferred,
+            ) {
             }
 
             #[Override]
@@ -57,6 +60,7 @@ final class AppThrowableHandlerTest extends TestCase
             #[Override]
             public function transfer(): void
             {
+                $this->transferred = true;
             }
         };
 
@@ -102,6 +106,7 @@ final class AppThrowableHandlerTest extends TestCase
 
         $this->assertNull($this->transferred);
         $this->assertSame($e, $this->delegated);
+        $this->assertTrue($this->fallbackTransferred);
     }
 
     public function testErrorIsWrappedBeforeDelegation(): void
@@ -111,5 +116,6 @@ final class AppThrowableHandlerTest extends TestCase
         $this->assertNull($this->transferred);
         $this->assertInstanceOf(Exception::class, $this->delegated); // phpcs:ignore SlevomatCodingStandard.Exceptions.ReferenceThrowableOnly.ReferencedGeneralException
         $this->assertInstanceOf(TypeError::class, $this->delegated->getPrevious());
+        $this->assertTrue($this->fallbackTransferred);
     }
 }
