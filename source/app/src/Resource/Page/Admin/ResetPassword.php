@@ -8,7 +8,10 @@ use AppCore\Application\Admin\ResetAdminPasswordInputData;
 use AppCore\Application\Admin\ResetAdminPasswordUseCase;
 use AppCore\Application\Admin\VerifyUrlSignatureInputData;
 use AppCore\Application\Admin\VerifyUrlSignatureUseCase;
+use AppCore\Domain\Encrypter\EncrypterException;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
+use AppCore\Domain\UrlSignature\ExpiredSignatureException;
+use AppCore\Domain\UrlSignature\InvalidSignatureException;
 use BEAR\RepositoryModule\Annotation\NoHttpCache;
 use BEAR\Resource\NullRenderer;
 use Koriym\HttpConstants\ResponseHeader;
@@ -52,20 +55,10 @@ class ResetPassword extends BaseAdminPage
             $this->verifyUrlSignatureUseCase->execute(
                 new VerifyUrlSignatureInputData($signature),
             );
+        } catch (ExpiredSignatureException) {
+            return $this->redirectToError('admin.reset_password.expired');
         } catch (Throwable) {
-            $this->context->setSessionValue('error:message', 'admin.reset_password.decrypt_error');
-            $this->context->setSessionValue('error:returnName', 'Forgot password');
-            $this->context->setSessionValue(
-                'error:returnUrl',
-                (string) $this->adminUriBuilder->build('/forgot-password'),
-            );
-            $this->renderer = new NullRenderer();
-            $this->code = StatusCode::SEE_OTHER;
-            $this->headers = [
-                ResponseHeader::LOCATION => (string) $this->adminUriBuilder->build('/error'),
-            ];
-
-            return $this;
+            return $this->redirectToError('admin.reset_password.decrypt_error');
         }
 
         assert($this->form instanceof ExtendedForm);
@@ -81,12 +74,19 @@ class ResetPassword extends BaseAdminPage
         #[Input]
         ResetPasswordInput $input,
     ): static {
-        $this->resetAdminPasswordUseCase->execute(
-            new ResetAdminPasswordInputData(
-                $input->password,
-                $input->signature,
-            ),
-        );
+        // #[Transactional] の中で catch するが、どの例外も DB を更新する前に投げられるので、途中まで書き込まれることはない
+        try {
+            $this->resetAdminPasswordUseCase->execute(
+                new ResetAdminPasswordInputData(
+                    $input->password,
+                    $input->signature,
+                ),
+            );
+        } catch (ExpiredSignatureException) {
+            return $this->redirectToError('admin.reset_password.expired');
+        } catch (EncrypterException | InvalidSignatureException) {
+            return $this->redirectToError('admin.reset_password.decrypt_error');
+        }
 
         $this->renderer = new NullRenderer();
         $this->code = StatusCode::SEE_OTHER;
@@ -99,6 +99,24 @@ class ResetPassword extends BaseAdminPage
 
     public function onPostValidationFailed(): static
     {
+        return $this;
+    }
+
+    /** エラー画面に移動する。エラー画面からは Forgot password に戻れる */
+    private function redirectToError(string $message): static
+    {
+        $this->context->setSessionValue('error:message', $message);
+        $this->context->setSessionValue('error:returnName', 'Forgot password');
+        $this->context->setSessionValue(
+            'error:returnUrl',
+            (string) $this->adminUriBuilder->build('/forgot-password'),
+        );
+        $this->renderer = new NullRenderer();
+        $this->code = StatusCode::SEE_OTHER;
+        $this->headers = [
+            ResponseHeader::LOCATION => (string) $this->adminUriBuilder->build('/error'),
+        ];
+
         return $this;
     }
 }
