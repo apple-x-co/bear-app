@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace MyVendor\MyProject\Resource\Page\Admin;
 
+use AppCore\Application\Admin\ResetAdminPasswordUseCase;
+use AppCore\Application\Admin\VerifyUrlSignatureUseCase;
 use AppCore\Domain\Auth\AdminContextInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\UrlSignature;
@@ -11,9 +13,11 @@ use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
 use BEAR\Resource\ResourceInterface;
 use DateTimeImmutable;
 use MyVendor\MyProject\Injector;
+use MyVendor\MyProject\InputQuery\Admin\ResetPasswordInput;
 use Override;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\InjectorInterface;
+use Ray\WebFormModule\FormInterface;
 
 final class ResetPasswordTest extends TestCase
 {
@@ -43,6 +47,46 @@ final class ResetPasswordTest extends TestCase
         $this->assertSame(303, $ro->code);
         $this->assertSame($this->errorUrl(), $ro->headers['Location']);
         $this->assertSame('admin.reset_password.expired', $this->errorMessage());
+    }
+
+    public function testOnPostWithBrokenSignature(): void
+    {
+        $ro = $this->page()->onPost($this->input('broken'));
+
+        $this->assertSame(303, $ro->code);
+        $this->assertSame($this->errorUrl(), $ro->headers['Location']);
+        $this->assertSame('admin.reset_password.decrypt_error', $this->errorMessage());
+    }
+
+    public function testOnPostWithExpiredSignature(): void
+    {
+        $ro = $this->page()->onPost($this->input($this->expiredSignature()));
+
+        $this->assertSame(303, $ro->code);
+        $this->assertSame($this->errorUrl(), $ro->headers['Location']);
+        $this->assertSame('admin.reset_password.expired', $this->errorMessage());
+    }
+
+    /**
+     * インターセプターを通さずに作る。onPost の #[FormValidation]（CSRF トークンの確認）と
+     * #[Transactional] を飛ばして、署名のエラーの扱いだけを確かめるため
+     */
+    private function page(): ResetPassword
+    {
+        $page = new ResetPassword(
+            $this->injector->getInstance(AdminUriBuilderInterface::class),
+            $this->injector->getInstance(FormInterface::class, 'admin_password_reset_form'),
+            $this->injector->getInstance(VerifyUrlSignatureUseCase::class),
+            $this->injector->getInstance(ResetAdminPasswordUseCase::class),
+        );
+        $page->setAdminContext($this->injector->getInstance(AdminContextInterface::class));
+
+        return $page;
+    }
+
+    private function input(string $signature): ResetPasswordInput
+    {
+        return new ResetPasswordInput('new-password', $signature, 'token', null);
     }
 
     private function expiredSignature(): string
