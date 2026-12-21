@@ -6,6 +6,7 @@ namespace MyVendor\MyProject\Provide\Error;
 
 use AppCore\Domain\Admin\AdminNotFoundException;
 use AppCore\Domain\Auth\ForbiddenException;
+use AppCore\Domain\Auth\UnauthorizedException;
 use AppCore\Domain\Mail\TemplateNotFoundException;
 use BEAR\Resource\Exception\JsonSchemaRequestException;
 use BEAR\Resource\Exception\MethodNotAllowedException;
@@ -31,6 +32,14 @@ final class ExceptionStatusMapperTest extends TestCase
     public function testDomainNotFoundIsNotFound(): void
     {
         $this->assertSame(404, (new ExceptionStatusMapper(false))->status(new AdminNotFoundException('1')));
+    }
+
+    public function testUnauthorized(): void
+    {
+        $mapper = new ExceptionStatusMapper(false);
+
+        $this->assertSame(401, $mapper->status(new UnauthorizedException()));
+        $this->assertSame('Unauthorized', $mapper->message(new UnauthorizedException(), 401));
     }
 
     public function testForbidden(): void

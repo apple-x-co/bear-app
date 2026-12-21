@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MyVendor\MyProject\Provide\Error;
 
 use AppCore\Domain\Auth\ForbiddenException;
+use AppCore\Domain\Auth\UnauthorizedException;
 use AppCore\Exception\NotFoundException;
 use BEAR\Resource\Code;
 use BEAR\Resource\Exception\BadRequestException;
@@ -28,11 +29,11 @@ final readonly class ExceptionStatusMapper
 //        if ($e instanceof ValidationException || $e instanceof JsonSchemaRequestException) {
 //            return Code::BAD_REQUEST;
 //        }
-//
-//        if ($e instanceof UnauthenticatedException) {
-//            return Code::UNAUTHORIZED;
-//        }
         // ↑ original
+
+        if ($e instanceof UnauthorizedException) {
+            return Code::UNAUTHORIZED;
+        }
 
         if ($e instanceof ForbiddenException) {
             return Code::FORBIDDEN;
