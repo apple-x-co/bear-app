@@ -14,7 +14,7 @@ return [
     'admin.email.last_verified' => '確認済みのEメールアドレスが1件だけのため削除できません',
     'admin.email.verified' => 'Eメールアドレスを確認しました',
     'admin.email_verify.decrypt_error' => 'Eメールアドレスの確認時にエラーが発生しました',
-    'admin.email_verify.expired' => '有効期限が切れました。もう一度Eメールアドレスを登録してください',
+    'admin.email_verify.expired' => '有効期限が切れました。Eメールアドレスの設定で未確認のアドレスを削除してから、もう一度登録してください',
     'admin.email_verify.wrong_email' => 'このリンクでは、ログイン中のアカウントのEメールアドレスを確認できません',
     'admin.password.updated' => 'パスワードを更新しました',
     'admin.reset_password.decrypt_error' => 'パスワードリセット時にエラーが発生しました',
