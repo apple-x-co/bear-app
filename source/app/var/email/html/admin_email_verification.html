@@ -1,12 +1,12 @@
-<p><?= $displayName ?> さま</p>
+<p><?= $this->h($displayName) ?> さま</p>
 
 <p>
     追加したメールアドレスを有効にするまであと一歩です。<br>
     以下のURLからメールアドレスの確認を行なってください。<br>
-    <a href="<?= $verificationUrl ?>"><?= $verificationUrl ?></a><br>
-    URLの有効期限は <?= $expiresAt->format('Y-m-d H:i:s') ?> です。
+    <a href="<?= $this->h($verificationUrl) ?>"><?= $this->h($verificationUrl) ?></a><br>
+    URLの有効期限は <?= $this->h($expiresAt->format('Y-m-d H:i:s')) ?> です。
 </p>
 
 <p>もし心当たりがない場合、申し訳ありませんがこのメールを無視してください。</p>
 
-<p><?= $__SERVICE_NAME__ ?></p>
+<p><?= $this->h($__SERVICE_NAME__) ?></p>
