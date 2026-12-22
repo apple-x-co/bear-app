@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace AppCore\Domain\VerificationCode;
 
-use AppCore\Exception\RuntimeException;
+use AppCore\Exception\NotFoundException;
 
-final class VerificationCodeNotFoundException extends RuntimeException
+final class VerificationCodeNotFoundException extends NotFoundException
 {
 }

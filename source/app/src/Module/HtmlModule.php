@@ -7,8 +7,10 @@ namespace MyVendor\MyProject\Module;
 use AppCore\Domain\Auth\AdminContextInterface;
 use AppCore\Presentation\Shared\AdminContext;
 use BEAR\Package\AbstractAppModule;
+use BEAR\Sunday\Extension\Error\ThrowableHandlerInterface;
 use MyVendor\MyProject\Form\Admin as AdminForm;
 use MyVendor\MyProject\Form\Customer as CustomerForm;
+use MyVendor\MyProject\Provide\Error\HtmlThrowableHandler;
 use MyVendor\MyProject\TemplateEngine\QiqCustomHelpers;
 use MyVendor\MyProject\TemplateEngine\QiqModule;
 use Override;
@@ -44,6 +46,8 @@ final class HtmlModule extends AbstractAppModule
 
         $this->admin();
         $this->customer();
+
+        $this->bind(ThrowableHandlerInterface::class)->to(HtmlThrowableHandler::class);
     }
 
     private function admin(): void

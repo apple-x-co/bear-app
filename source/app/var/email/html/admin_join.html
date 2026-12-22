@@ -4,8 +4,8 @@
 </p>
 
 <p>
-    あなたの確認コード <?= $code ?><br>
-    有効期限 <?= $expiresAt->format('Y-m-d H:i:s') ?>
+    あなたの確認コード <?= $this->h((string) $code) ?><br>
+    有効期限 <?= $this->h($expiresAt->format('Y-m-d H:i:s')) ?>
 </p>
 
-<p><?= $__SERVICE_NAME__ ?></p>
+<p><?= $this->h($__SERVICE_NAME__) ?></p>

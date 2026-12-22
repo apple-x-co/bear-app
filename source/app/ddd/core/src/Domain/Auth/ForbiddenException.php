@@ -4,14 +4,13 @@ declare(strict_types=1);
 
 namespace AppCore\Domain\Auth;
 
-use BEAR\Resource\Code;
-use BEAR\Resource\Exception\BadRequestException;
-use Throwable;
+use AppCore\Exception\RuntimeException;
 
-final class ForbiddenException extends BadRequestException
+/**
+ * アクセス制御で操作が許可されなかった
+ *
+ * HTTP とは関係のないドメインの事実。Presentation 層（ExceptionStatusMapper）が 403 にする。
+ */
+final class ForbiddenException extends RuntimeException
 {
-    public function __construct(string $message = '', int $code = Code::FORBIDDEN, Throwable|null $previous = null)
-    {
-        parent::__construct($message, $code, $previous);
-    }
 }

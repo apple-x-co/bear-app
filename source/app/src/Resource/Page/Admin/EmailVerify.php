@@ -7,8 +7,12 @@ namespace MyVendor\MyProject\Resource\Page\Admin;
 use AppCore\Application\Admin\VerifyAdminEmailInputData;
 use AppCore\Application\Admin\VerifyAdminEmailUseCase;
 use AppCore\Domain\Auth\AdminAuthenticatorInterface;
+use AppCore\Domain\Encrypter\EncrypterException;
 use AppCore\Domain\Language\LanguageInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
+use AppCore\Domain\UrlSignature\ExpiredSignatureException;
+use AppCore\Domain\UrlSignature\InvalidSignatureException;
+use AppCore\Domain\UrlSignature\WrongEmailVerifyException;
 use BEAR\RepositoryModule\Annotation\NoHttpCache;
 use BEAR\Resource\NullRenderer;
 use Koriym\HttpConstants\ResponseHeader;
@@ -19,7 +23,10 @@ use Ray\AuraSqlModule\Annotation\Transactional;
 use Ray\AuraSqlModule\Annotation\WriteConnection;
 use Ray\InputQuery\Attribute\Input;
 
-/** @psalm-suppress ClassMustBeFinal BEAR.Sunday の AOP がリソースを継承して織り込むため final にしない */
+/**
+ * @psalm-suppress ClassMustBeFinal BEAR.Sunday の AOP がリソースを継承して織り込むため final にしない
+ * @SuppressWarnings("PHPMD.CouplingBetweenObjects")
+ */
 #[NoHttpCache]
 class EmailVerify extends BaseAdminPage
 {
@@ -40,12 +47,21 @@ class EmailVerify extends BaseAdminPage
         #[Input]
         string $signature,
     ): static {
-        $this->verifyAdminEmailUseCase->execute(
-            new VerifyAdminEmailInputData(
-                (int) $this->adminAuthenticator->getUserId(),
-                $signature,
-            ),
-        );
+        // #[Transactional] の中で catch するが、どの例外も DB を更新する前に投げられるので、途中まで書き込まれることはない
+        try {
+            $this->verifyAdminEmailUseCase->execute(
+                new VerifyAdminEmailInputData(
+                    (int) $this->adminAuthenticator->getUserId(),
+                    $signature,
+                ),
+            );
+        } catch (ExpiredSignatureException) {
+            return $this->redirectToError('admin.email_verify.expired');
+        } catch (EncrypterException | InvalidSignatureException) {
+            return $this->redirectToError('admin.email_verify.decrypt_error');
+        } catch (WrongEmailVerifyException) {
+            return $this->redirectToError('admin.email_verify.wrong_email');
+        }
 
         $this->renderer = new NullRenderer();
         $this->code = StatusCode::SEE_OTHER;
@@ -53,6 +69,24 @@ class EmailVerify extends BaseAdminPage
             ResponseHeader::LOCATION => (string) $this->adminUriBuilder->build('/settings/index'),
         ]; // 注意：フォームがある画面に戻るとフラッシュメッセージが表示されない
         $this->context->setFlashMessage($this->language->get('admin.email.verified'));
+
+        return $this;
+    }
+
+    /** エラー画面に移動する。エラー画面からは Eメールアドレスの設定に戻れる */
+    private function redirectToError(string $message): static
+    {
+        $this->context->setSessionValue('error:message', $message);
+        $this->context->setSessionValue('error:returnName', 'Emails');
+        $this->context->setSessionValue(
+            'error:returnUrl',
+            (string) $this->adminUriBuilder->build('/settings/emails'),
+        );
+        $this->renderer = new NullRenderer();
+        $this->code = StatusCode::SEE_OTHER;
+        $this->headers = [
+            ResponseHeader::LOCATION => (string) $this->adminUriBuilder->build('/error'),
+        ];
 
         return $this;
     }

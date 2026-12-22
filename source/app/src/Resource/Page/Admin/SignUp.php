@@ -9,8 +9,10 @@ use AppCore\Application\Admin\CreateAdminUseCase;
 use AppCore\Application\Admin\VerifyUrlSignatureInputData;
 use AppCore\Application\Admin\VerifyUrlSignatureUseCase;
 use AppCore\Domain\Admin\AdminEmailAlreadyExistsException;
+use AppCore\Domain\Encrypter\EncrypterException;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\ExpiredSignatureException;
+use AppCore\Domain\UrlSignature\InvalidSignatureException;
 use BEAR\RepositoryModule\Annotation\NoHttpCache;
 use BEAR\Resource\NullRenderer;
 use Koriym\HttpConstants\ResponseHeader;
@@ -82,6 +84,8 @@ class SignUp extends BaseAdminPage
             );
         } catch (ExpiredSignatureException) {
             return $this->redirectToError('admin.sign_up.expired');
+        } catch (EncrypterException | InvalidSignatureException) {
+            return $this->redirectToError('admin.sign_up.decrypt_error');
         } catch (AdminEmailAlreadyExistsException) {
             return $this->redirectToError('admin.sign_up.email_already_exists');
         }
