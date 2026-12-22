@@ -9,10 +9,15 @@ use AppCore\Domain\AccessControl\Permission;
 use AppCore\Domain\Auth\AdminAuthenticatorInterface;
 use AppCore\Domain\Auth\ForbiddenException;
 use AppCore\Domain\LoggerInterface;
-use MyVendor\MyProject\Annotation\RequiredPermission;
 use Override;
 use PHPUnit\Framework\TestCase;
+use Ray\Aop\Bind;
+use Ray\Aop\NullInterceptor;
 use Ray\Aop\ReflectiveMethodInvocation;
+use Ray\Aop\WeavedInterface;
+use Ray\Aop\Weaver;
+
+use function sys_get_temp_dir;
 
 final class AdminAuthorizationTest extends TestCase
 {
@@ -28,7 +33,26 @@ final class AdminAuthorizationTest extends TestCase
             $this->fail('ForbiddenException was not thrown');
         } catch (ForbiddenException) {
             $this->assertSame(
-                ['forbidden admin_id:1 resource:settings permission:Write method:' . self::class . '::protectedOperation'],
+                ['forbidden admin_id:1 resource:settings permission:Write method:' . FakeProtectedOperation::class . '::protectedOperation'],
+                $this->logs,
+            );
+        }
+    }
+
+    /** @psalm-suppress InvalidArgument Ray.Aop の型エイリアスを Psalm が解決できないため */
+    public function testOriginalClassNameIsLoggedForWovenObject(): void
+    {
+        $bind = (new Bind())->bindInterceptors('protectedOperation', [new NullInterceptor()]);
+        $woven = (new Weaver($bind, sys_get_temp_dir()))->newInstance(FakeProtectedOperation::class, []);
+        $this->assertInstanceOf(WeavedInterface::class, $woven);
+        $this->assertInstanceOf(FakeProtectedOperation::class, $woven);
+
+        try {
+            $this->invoke((new AccessControl())->addResource('settings'), $woven);
+            $this->fail('ForbiddenException was not thrown');
+        } catch (ForbiddenException) {
+            $this->assertSame(
+                ['forbidden admin_id:1 resource:settings permission:Write method:' . FakeProtectedOperation::class . '::protectedOperation'],
                 $this->logs,
             );
         }
@@ -42,14 +66,8 @@ final class AdminAuthorizationTest extends TestCase
         $this->assertSame([], $this->logs);
     }
 
-    #[RequiredPermission('settings', Permission::Write)]
-    public function protectedOperation(): string
-    {
-        return 'done';
-    }
-
     /** @psalm-suppress InvalidArgument Ray.Aop の型エイリアスを Psalm が解決できないため */
-    private function invoke(AccessControl $accessControl): mixed
+    private function invoke(AccessControl $accessControl, FakeProtectedOperation $target = new FakeProtectedOperation()): mixed
     {
         $authenticator = $this->createStub(AdminAuthenticatorInterface::class);
         $authenticator->method('getUserId')->willReturn(1);
@@ -70,6 +88,6 @@ final class AdminAuthorizationTest extends TestCase
 
         $interceptor = new AdminAuthorization($authenticator, $logger);
 
-        return (new ReflectiveMethodInvocation($this, 'protectedOperation', [], [$interceptor]))->proceed();
+        return (new ReflectiveMethodInvocation($target, 'protectedOperation', [], [$interceptor]))->proceed();
     }
 }
