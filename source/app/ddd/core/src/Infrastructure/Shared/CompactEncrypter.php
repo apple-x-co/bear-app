@@ -15,13 +15,11 @@ use function openssl_decrypt;
 use function openssl_encrypt;
 use function openssl_random_pseudo_bytes;
 use function rtrim;
-use function str_pad;
 use function strlen;
 use function strtr;
 use function substr;
 
 use const OPENSSL_RAW_DATA;
-use const STR_PAD_RIGHT;
 
 final class CompactEncrypter implements EncrypterInterface
 {
@@ -68,8 +66,7 @@ final class CompactEncrypter implements EncrypterInterface
     #[Override]
     public function decrypt(string $payload): string
     {
-        // URL-safe Base64デコード
-        $payload = str_pad($payload, strlen($payload) % 4, '=', STR_PAD_RIGHT);
+        // URL-safe Base64デコード（base64_decode はパディングの省略を許容する）
         $packed = base64_decode(strtr($payload, '-_', '+/'), true);
 
         if ($packed === false || strlen($packed) < 28) { // 12 + 16 = 最小28バイト
