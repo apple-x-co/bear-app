@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-namespace AppCore\Domain;
+namespace AppCore\Infrastructure\Shared;
 
-use AppCore\Infrastructure\Shared\SecureRandom;
 use PHPUnit\Framework\TestCase;
 
 use function random_bytes;

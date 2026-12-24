@@ -58,7 +58,7 @@ final class Encrypter implements EncrypterInterface
             throw new EncrypterException();
         }
 
-        $hmac = hash_hmac('sha256', $encrypted, $this->pass);
+        $hmac = $this->hmac($iv, $encrypted);
 
         $json = json_encode(
             ['iv' => base64_encode($iv), 'hmac' => $hmac, 'encrypted' => $encrypted],
@@ -94,6 +94,11 @@ final class Encrypter implements EncrypterInterface
             throw new EncrypterException();
         }
 
+        $hmac = $this->hmac($iv, $json['encrypted']);
+        if (! hash_equals($hmac, $json['hmac'])) {
+            throw new EncrypterException();
+        }
+
         $decrypted = openssl_decrypt(
             $json['encrypted'],
             self::CIPHER_ALGO,
@@ -105,11 +110,14 @@ final class Encrypter implements EncrypterInterface
             throw new EncrypterException();
         }
 
-        $hmac = hash_hmac('sha256', $json['encrypted'], $this->pass, true);
-        if (hash_equals($json['hmac'], $hmac)) {
-            throw new EncrypterException();
-        }
-
         return $decrypted;
+    }
+
+    /**
+     * IV と暗号文の改ざんを検知するための HMAC を計算する
+     */
+    private function hmac(string $iv, string $encrypted): string
+    {
+        return hash_hmac('sha256', $iv . $encrypted, $this->pass);
     }
 }
