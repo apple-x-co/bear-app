@@ -13,6 +13,7 @@ use Override;
 use function array_filter;
 use function array_slice;
 use function is_array;
+use function is_int;
 use function is_string;
 use function json_decode;
 use function json_encode;
@@ -25,8 +26,8 @@ use const JSON_THROW_ON_ERROR;
  *
  * 1 つのキーに JSON の一覧で持ち、期限切れと件数を超えた古い案内は保存するときに取り除く
  *
- * @phpstan-type StoredNotice array{message: string, returnName: string, returnUrl: string, createdTimestamp: int}
- * @psalm-type StoredNotice = array{message: string, returnName: string, returnUrl: string, createdTimestamp: int}
+ * @phpstan-type StoredNoticeItem array{message: string, returnName: string, returnUrl: string, createdTimestamp: int}
+ * @psalm-type StoredNoticeItem = array{message: string, returnName: string, returnUrl: string, createdTimestamp: int}
  */
 final readonly class ErrorNoticeStore implements ErrorNoticeStoreInterface
 {
@@ -74,9 +75,9 @@ final readonly class ErrorNoticeStore implements ErrorNoticeStoreInterface
     }
 
     /**
-     * 期限内の案内を、古い順に返す
+     * 有効な案内を、古い順に返す。期限切れや、以前のバージョンが保存した形の合わない案内は読み飛ばす
      *
-     * @return array<array-key, StoredNotice>
+     * @return array<array-key, StoredNoticeItem>
      */
     private function load(): array
     {
@@ -85,14 +86,27 @@ final readonly class ErrorNoticeStore implements ErrorNoticeStoreInterface
             return [];
         }
 
-        /** @var array<array-key, StoredNotice>|null $notices このクラスだけが書き込む */
         $notices = json_decode($json, true);
         if (! is_array($notices)) {
             return [];
         }
 
-        $oldest = time() - self::LIFETIME_SECONDS;
+        return array_filter($notices, self::isValid(...));
+    }
 
-        return array_filter($notices, static fn (array $notice): bool => $notice['createdTimestamp'] > $oldest);
+    /**
+     * 必要な項目が揃っていて型が正しく、期限内か
+     *
+     * @phpstan-assert-if-true =StoredNoticeItem $notice
+     * @psalm-assert-if-true StoredNoticeItem $notice
+     */
+    private static function isValid(mixed $notice): bool
+    {
+        return is_array($notice)
+            && is_string($notice['message'] ?? null)
+            && is_string($notice['returnName'] ?? null)
+            && is_string($notice['returnUrl'] ?? null)
+            && is_int($notice['createdTimestamp'] ?? null)
+            && $notice['createdTimestamp'] > time() - self::LIFETIME_SECONDS;
     }
 }
