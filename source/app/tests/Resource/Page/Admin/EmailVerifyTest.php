@@ -8,6 +8,7 @@ use AppCore\Application\Admin\VerifyAdminEmailUseCase;
 use AppCore\Domain\Admin\EmailUrlSignature;
 use AppCore\Domain\Auth\AdminAuthenticatorInterface;
 use AppCore\Domain\Auth\AdminContextInterface;
+use AppCore\Domain\ErrorNotice\ErrorNoticeStoreInterface;
 use AppCore\Domain\Language\LanguageInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
@@ -16,6 +17,11 @@ use MyVendor\MyProject\Injector;
 use Override;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\InjectorInterface;
+
+use function parse_str;
+use function parse_url;
+
+use const PHP_URL_QUERY;
 
 final class EmailVerifyTest extends TestCase
 {
@@ -34,8 +40,8 @@ final class EmailVerifyTest extends TestCase
         $ro = $this->page()->onGet('broken');
 
         $this->assertSame(303, $ro->code);
-        $this->assertSame($this->errorUrl(), $ro->headers['Location']);
-        $this->assertSame('admin.email_verify.decrypt_error', $this->errorMessage());
+        $this->assertStringStartsWith($this->errorUrl() . '?id=', $ro->headers['Location']);
+        $this->assertSame('admin.email_verify.decrypt_error', $this->errorMessage($ro->headers['Location']));
     }
 
     public function testOnGetWithExpiredSignature(): void
@@ -43,8 +49,8 @@ final class EmailVerifyTest extends TestCase
         $ro = $this->page()->onGet($this->signature(self::ADMIN_ID, '-1 minute'));
 
         $this->assertSame(303, $ro->code);
-        $this->assertSame($this->errorUrl(), $ro->headers['Location']);
-        $this->assertSame('admin.email_verify.expired', $this->errorMessage());
+        $this->assertStringStartsWith($this->errorUrl() . '?id=', $ro->headers['Location']);
+        $this->assertSame('admin.email_verify.expired', $this->errorMessage($ro->headers['Location']));
     }
 
     public function testOnGetWithAnotherAdminsSignature(): void
@@ -52,8 +58,8 @@ final class EmailVerifyTest extends TestCase
         $ro = $this->page()->onGet($this->signature(self::ADMIN_ID + 1, '+1 hour'));
 
         $this->assertSame(303, $ro->code);
-        $this->assertSame($this->errorUrl(), $ro->headers['Location']);
-        $this->assertSame('admin.email_verify.wrong_email', $this->errorMessage());
+        $this->assertStringStartsWith($this->errorUrl() . '?id=', $ro->headers['Location']);
+        $this->assertSame('admin.email_verify.wrong_email', $this->errorMessage($ro->headers['Location']));
     }
 
     /**
@@ -68,6 +74,7 @@ final class EmailVerifyTest extends TestCase
         $page = new EmailVerify(
             $authenticator,
             $this->injector->getInstance(AdminUriBuilderInterface::class),
+            $this->injector->getInstance(ErrorNoticeStoreInterface::class),
             $this->injector->getInstance(LanguageInterface::class),
             $this->injector->getInstance(VerifyAdminEmailUseCase::class),
         );
@@ -89,8 +96,10 @@ final class EmailVerifyTest extends TestCase
         return (string) $this->injector->getInstance(AdminUriBuilderInterface::class)->build('/error');
     }
 
-    private function errorMessage(): mixed
+    private function errorMessage(string $location): string|null
     {
-        return $this->injector->getInstance(AdminContextInterface::class)->getSessionValue('error:message');
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+
+        return $this->injector->getInstance(ErrorNoticeStoreInterface::class)->find((string) $query['id'])?->message;
     }
 }

@@ -9,6 +9,7 @@ use AppCore\Attribute\CloudflareTurnstileSiteKey;
 use AppCore\Domain\Auth\AdminAuthenticatorInterface;
 use AppCore\Domain\Auth\AdminContextInterface;
 use AppCore\Domain\Auth\UserAuthenticatorInterface;
+use AppCore\Domain\ErrorNotice\ErrorNoticeStoreInterface;
 use AppCore\Domain\FlashMessenger\FlashMessengerInterface;
 use AppCore\Domain\Session\SessionInterface;
 use AppCore\Domain\Throttle\ThrottlingHandlerInterface;
@@ -32,6 +33,7 @@ final class DefaultModule extends AbstractModule
         $this->user();
 
         // SessionAuthModule
+        $this->bind(ErrorNoticeStoreInterface::class)->toNull();
         $this->bind(FlashMessengerInterface::class)->toNull();
         $this->bind(SessionInterface::class)->toNull();
 

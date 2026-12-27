@@ -10,6 +10,8 @@ use AppCore\Application\Admin\VerifyUrlSignatureInputData;
 use AppCore\Application\Admin\VerifyUrlSignatureUseCase;
 use AppCore\Domain\Admin\AdminEmailAlreadyExistsException;
 use AppCore\Domain\Encrypter\EncrypterException;
+use AppCore\Domain\ErrorNotice\ErrorNotice;
+use AppCore\Domain\ErrorNotice\ErrorNoticeStoreInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\ExpiredSignatureException;
 use AppCore\Domain\UrlSignature\InvalidSignatureException;
@@ -40,6 +42,7 @@ class SignUp extends BaseAdminPage
     public function __construct(
         protected readonly AdminUriBuilderInterface $adminUriBuilder,
         private readonly CreateAdminUseCase $createAdminUseCase,
+        private readonly ErrorNoticeStoreInterface $errorNoticeStore,
         private readonly VerifyUrlSignatureUseCase $verifyUrlSignatureUseCase,
         #[Named('admin_sign_up_form')]
         protected readonly FormInterface $form,
@@ -107,16 +110,14 @@ class SignUp extends BaseAdminPage
     /** エラー画面に移動する。エラー画面からは Join に戻れる */
     private function redirectToError(string $message): static
     {
-        $this->context->setSessionValue('error:message', $message);
-        $this->context->setSessionValue('error:returnName', 'Join');
-        $this->context->setSessionValue(
-            'error:returnUrl',
-            (string) $this->adminUriBuilder->build('/join'),
+        $id = $this->errorNoticeStore->add(
+            new ErrorNotice($message, 'Join', (string) $this->adminUriBuilder->build('/join')),
         );
+
         $this->renderer = new NullRenderer();
         $this->code = StatusCode::SEE_OTHER;
         $this->headers = [
-            ResponseHeader::LOCATION => (string) $this->adminUriBuilder->build('/error'),
+            ResponseHeader::LOCATION => (string) $this->adminUriBuilder->build('/error', ['id' => $id]),
         ];
 
         return $this;

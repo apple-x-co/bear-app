@@ -28,7 +28,7 @@
     "message": "admin.reset_password.expired",
     "returnName": "Forgot password",
     "returnUrl": "https://.../forgot-password",
-    "createdAt": 1798329600
+    "createdTimestamp": 1798329600
   },
   ...
 }

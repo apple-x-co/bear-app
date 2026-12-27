@@ -7,6 +7,7 @@ namespace MyVendor\MyProject\Resource\Page\Admin;
 use AppCore\Application\Admin\ResetAdminPasswordUseCase;
 use AppCore\Application\Admin\VerifyUrlSignatureUseCase;
 use AppCore\Domain\Auth\AdminContextInterface;
+use AppCore\Domain\ErrorNotice\ErrorNoticeStoreInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\UrlSignature;
 use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
@@ -18,6 +19,11 @@ use Override;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\InjectorInterface;
 use Ray\WebFormModule\FormInterface;
+
+use function parse_str;
+use function parse_url;
+
+use const PHP_URL_QUERY;
 
 final class ResetPasswordTest extends TestCase
 {
@@ -36,8 +42,8 @@ final class ResetPasswordTest extends TestCase
         $ro = $this->resource->get('page://self/admin/reset-password', ['signature' => 'broken']);
 
         $this->assertSame(303, $ro->code);
-        $this->assertSame($this->errorUrl(), $ro->headers['Location']);
-        $this->assertSame('admin.reset_password.decrypt_error', $this->errorMessage());
+        $this->assertStringStartsWith($this->errorUrl() . '?id=', $ro->headers['Location']);
+        $this->assertSame('admin.reset_password.decrypt_error', $this->errorMessage($ro->headers['Location']));
     }
 
     public function testOnGetWithExpiredSignature(): void
@@ -45,8 +51,8 @@ final class ResetPasswordTest extends TestCase
         $ro = $this->resource->get('page://self/admin/reset-password', ['signature' => $this->expiredSignature()]);
 
         $this->assertSame(303, $ro->code);
-        $this->assertSame($this->errorUrl(), $ro->headers['Location']);
-        $this->assertSame('admin.reset_password.expired', $this->errorMessage());
+        $this->assertStringStartsWith($this->errorUrl() . '?id=', $ro->headers['Location']);
+        $this->assertSame('admin.reset_password.expired', $this->errorMessage($ro->headers['Location']));
     }
 
     public function testOnPostWithBrokenSignature(): void
@@ -54,8 +60,8 @@ final class ResetPasswordTest extends TestCase
         $ro = $this->page()->onPost($this->input('broken'));
 
         $this->assertSame(303, $ro->code);
-        $this->assertSame($this->errorUrl(), $ro->headers['Location']);
-        $this->assertSame('admin.reset_password.decrypt_error', $this->errorMessage());
+        $this->assertStringStartsWith($this->errorUrl() . '?id=', $ro->headers['Location']);
+        $this->assertSame('admin.reset_password.decrypt_error', $this->errorMessage($ro->headers['Location']));
     }
 
     public function testOnPostWithExpiredSignature(): void
@@ -63,8 +69,8 @@ final class ResetPasswordTest extends TestCase
         $ro = $this->page()->onPost($this->input($this->expiredSignature()));
 
         $this->assertSame(303, $ro->code);
-        $this->assertSame($this->errorUrl(), $ro->headers['Location']);
-        $this->assertSame('admin.reset_password.expired', $this->errorMessage());
+        $this->assertStringStartsWith($this->errorUrl() . '?id=', $ro->headers['Location']);
+        $this->assertSame('admin.reset_password.expired', $this->errorMessage($ro->headers['Location']));
     }
 
     /**
@@ -75,6 +81,7 @@ final class ResetPasswordTest extends TestCase
     {
         $page = new ResetPassword(
             $this->injector->getInstance(AdminUriBuilderInterface::class),
+            $this->injector->getInstance(ErrorNoticeStoreInterface::class),
             $this->injector->getInstance(FormInterface::class, 'admin_password_reset_form'),
             $this->injector->getInstance(VerifyUrlSignatureUseCase::class),
             $this->injector->getInstance(ResetAdminPasswordUseCase::class),
@@ -102,8 +109,10 @@ final class ResetPasswordTest extends TestCase
         return (string) $this->injector->getInstance(AdminUriBuilderInterface::class)->build('/error');
     }
 
-    private function errorMessage(): mixed
+    private function errorMessage(string $location): string|null
     {
-        return $this->injector->getInstance(AdminContextInterface::class)->getSessionValue('error:message');
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+
+        return $this->injector->getInstance(ErrorNoticeStoreInterface::class)->find((string) $query['id'])?->message;
     }
 }

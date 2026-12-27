@@ -16,6 +16,7 @@ return [
     'admin.email_verify.decrypt_error' => 'Eメールアドレスの確認時にエラーが発生しました',
     'admin.email_verify.expired' => '有効期限が切れました。Eメールアドレスの設定で未確認のアドレスを削除してから、もう一度登録してください',
     'admin.email_verify.wrong_email' => 'このリンクでは、ログイン中のアカウントのEメールアドレスを確認できません',
+    'admin.error.unavailable' => 'エラーの内容を表示できませんでした。もう一度操作してください',
     'admin.password.updated' => 'パスワードを更新しました',
     'admin.reset_password.decrypt_error' => 'パスワードリセット時にエラーが発生しました',
     'admin.reset_password.expired' => '有効期限が切れました。もう一度やり直してください',
