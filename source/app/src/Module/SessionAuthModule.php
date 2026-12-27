@@ -8,8 +8,10 @@ use AppCore\Attribute\Cookie;
 use AppCore\Attribute\SessionName;
 use AppCore\Domain\Auth\AdminAuthenticatorInterface;
 use AppCore\Domain\Auth\UserAuthenticatorInterface;
+use AppCore\Domain\ErrorNotice\ErrorNoticeStoreInterface;
 use AppCore\Domain\FlashMessenger\FlashMessengerInterface;
 use AppCore\Domain\Session\SessionInterface;
+use AppCore\Infrastructure\Shared\ErrorNoticeStore;
 use AppCore\Infrastructure\Shared\FlashMessenger;
 use MyVendor\MyProject\Annotation\AdminActivityLog;
 use MyVendor\MyProject\Annotation\AdminGuard;
@@ -57,6 +59,8 @@ final class SessionAuthModule extends AbstractModule
         $this->bind()->annotatedWith('remember_cookie_secure')->toInstance(false);
 
         $this->bind(FlashMessengerInterface::class)->to(FlashMessenger::class)->in(Scope::SINGLETON);
+
+        $this->bind(ErrorNoticeStoreInterface::class)->to(ErrorNoticeStore::class)->in(Scope::SINGLETON);
 
         $this->admin();
         $this->user();

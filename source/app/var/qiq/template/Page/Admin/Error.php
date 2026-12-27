@@ -8,11 +8,9 @@
         <div class="mt-5">
             <p class="text-rose-500 font-semibold">{{h $message }}</p>
         </div>
-        {{ if ($returnUrl !== null): }}
         <div class="mt-5 text-center">
             <a href="{{a $returnUrl }}" class="font-bold">return "{{h $returnName }}"</a>
         </div>
-        {{ endif }}
     </div>
 </div>
 {{ endBlock () }}

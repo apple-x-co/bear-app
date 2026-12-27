@@ -62,6 +62,12 @@ bear-app は BEAR.Sunday フレームワークをベースにした DDD + CQRS �
 - `@FormValidation`: フォーム検証
 - `#[Cacheable]` / `#[NoHttpCache]` など: キャッシュ制御（詳細は「8. キャッシュの設定」）
 
+**インターセプターに置くのは、どのページに付けても意味が変わらない処理だけにします。** ページ固有の分岐（どの例外で、どの文言を出し、どこへ戻すかなど）はページに書きます。判断のしかたは [ADR-002](docs/architecture/decisions/002-interceptor-responsibility.md) を参照してください。
+
+### ADR（設計判断の記録）
+
+設計の判断とその理由、却下した案は `docs/architecture/decisions/` に残します。関連する設計を変えるときは、先に該当する ADR を確認してください。
+
 ## 開発時の注意点
 
 ### 1. レイヤーの依存関係を守る

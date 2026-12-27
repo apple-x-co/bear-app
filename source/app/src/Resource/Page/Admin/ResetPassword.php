@@ -9,6 +9,8 @@ use AppCore\Application\Admin\ResetAdminPasswordUseCase;
 use AppCore\Application\Admin\VerifyUrlSignatureInputData;
 use AppCore\Application\Admin\VerifyUrlSignatureUseCase;
 use AppCore\Domain\Encrypter\EncrypterException;
+use AppCore\Domain\ErrorNotice\ErrorNotice;
+use AppCore\Domain\ErrorNotice\ErrorNoticeStoreInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\ExpiredSignatureException;
 use AppCore\Domain\UrlSignature\InvalidSignatureException;
@@ -38,6 +40,7 @@ class ResetPassword extends BaseAdminPage
     /** @SuppressWarnings("PHPMD.LongVariable") */
     public function __construct(
         protected readonly AdminUriBuilderInterface $adminUriBuilder,
+        private readonly ErrorNoticeStoreInterface $errorNoticeStore,
         #[Named('admin_password_reset_form')]
         protected readonly FormInterface $form,
         private readonly VerifyUrlSignatureUseCase $verifyUrlSignatureUseCase,
@@ -105,16 +108,14 @@ class ResetPassword extends BaseAdminPage
     /** エラー画面に移動する。エラー画面からは Forgot password に戻れる */
     private function redirectToError(string $message): static
     {
-        $this->context->setSessionValue('error:message', $message);
-        $this->context->setSessionValue('error:returnName', 'Forgot password');
-        $this->context->setSessionValue(
-            'error:returnUrl',
-            (string) $this->adminUriBuilder->build('/forgot-password'),
+        $id = $this->errorNoticeStore->add(
+            new ErrorNotice($message, 'Forgot password', (string) $this->adminUriBuilder->build('/forgot-password')),
         );
+
         $this->renderer = new NullRenderer();
         $this->code = StatusCode::SEE_OTHER;
         $this->headers = [
-            ResponseHeader::LOCATION => (string) $this->adminUriBuilder->build('/error'),
+            ResponseHeader::LOCATION => (string) $this->adminUriBuilder->build('/error', ['id' => $id]),
         ];
 
         return $this;

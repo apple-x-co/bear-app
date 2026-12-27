@@ -8,6 +8,8 @@ use AppCore\Application\Admin\VerifyAdminEmailInputData;
 use AppCore\Application\Admin\VerifyAdminEmailUseCase;
 use AppCore\Domain\Auth\AdminAuthenticatorInterface;
 use AppCore\Domain\Encrypter\EncrypterException;
+use AppCore\Domain\ErrorNotice\ErrorNotice;
+use AppCore\Domain\ErrorNotice\ErrorNoticeStoreInterface;
 use AppCore\Domain\Language\LanguageInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\ExpiredSignatureException;
@@ -34,6 +36,7 @@ class EmailVerify extends BaseAdminPage
     public function __construct(
         private readonly AdminAuthenticatorInterface $adminAuthenticator,
         protected readonly AdminUriBuilderInterface $adminUriBuilder,
+        private readonly ErrorNoticeStoreInterface $errorNoticeStore,
         private readonly LanguageInterface $language,
         private readonly VerifyAdminEmailUseCase $verifyAdminEmailUseCase,
     ) {
@@ -76,16 +79,14 @@ class EmailVerify extends BaseAdminPage
     /** エラー画面に移動する。エラー画面からは Eメールアドレスの設定に戻れる */
     private function redirectToError(string $message): static
     {
-        $this->context->setSessionValue('error:message', $message);
-        $this->context->setSessionValue('error:returnName', 'Emails');
-        $this->context->setSessionValue(
-            'error:returnUrl',
-            (string) $this->adminUriBuilder->build('/settings/emails'),
+        $id = $this->errorNoticeStore->add(
+            new ErrorNotice($message, 'Emails', (string) $this->adminUriBuilder->build('/settings/emails')),
         );
+
         $this->renderer = new NullRenderer();
         $this->code = StatusCode::SEE_OTHER;
         $this->headers = [
-            ResponseHeader::LOCATION => (string) $this->adminUriBuilder->build('/error'),
+            ResponseHeader::LOCATION => (string) $this->adminUriBuilder->build('/error', ['id' => $id]),
         ];
 
         return $this;

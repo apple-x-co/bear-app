@@ -7,6 +7,7 @@ namespace MyVendor\MyProject\Resource\Page\Admin;
 use AppCore\Application\Admin\CreateAdminUseCase;
 use AppCore\Application\Admin\VerifyUrlSignatureUseCase;
 use AppCore\Domain\Auth\AdminContextInterface;
+use AppCore\Domain\ErrorNotice\ErrorNoticeStoreInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\UrlSignature;
 use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
@@ -17,6 +18,11 @@ use Override;
 use PHPUnit\Framework\TestCase;
 use Ray\Di\InjectorInterface;
 use Ray\WebFormModule\FormInterface;
+
+use function parse_str;
+use function parse_url;
+
+use const PHP_URL_QUERY;
 
 final class SignUpTest extends TestCase
 {
@@ -33,8 +39,8 @@ final class SignUpTest extends TestCase
         $ro = $this->page()->onPost($this->input('broken'));
 
         $this->assertSame(303, $ro->code);
-        $this->assertSame($this->errorUrl(), $ro->headers['Location']);
-        $this->assertSame('admin.sign_up.decrypt_error', $this->errorMessage());
+        $this->assertStringStartsWith($this->errorUrl() . '?id=', $ro->headers['Location']);
+        $this->assertSame('admin.sign_up.decrypt_error', $this->errorMessage($ro->headers['Location']));
     }
 
     public function testOnPostWithExpiredSignature(): void
@@ -42,8 +48,8 @@ final class SignUpTest extends TestCase
         $ro = $this->page()->onPost($this->input($this->expiredSignature()));
 
         $this->assertSame(303, $ro->code);
-        $this->assertSame($this->errorUrl(), $ro->headers['Location']);
-        $this->assertSame('admin.sign_up.expired', $this->errorMessage());
+        $this->assertStringStartsWith($this->errorUrl() . '?id=', $ro->headers['Location']);
+        $this->assertSame('admin.sign_up.expired', $this->errorMessage($ro->headers['Location']));
     }
 
     /**
@@ -55,6 +61,7 @@ final class SignUpTest extends TestCase
         $page = new SignUp(
             $this->injector->getInstance(AdminUriBuilderInterface::class),
             $this->injector->getInstance(CreateAdminUseCase::class),
+            $this->injector->getInstance(ErrorNoticeStoreInterface::class),
             $this->injector->getInstance(VerifyUrlSignatureUseCase::class),
             $this->injector->getInstance(FormInterface::class, 'admin_sign_up_form'),
         );
@@ -81,8 +88,10 @@ final class SignUpTest extends TestCase
         return (string) $this->injector->getInstance(AdminUriBuilderInterface::class)->build('/error');
     }
 
-    private function errorMessage(): mixed
+    private function errorMessage(string $location): string|null
     {
-        return $this->injector->getInstance(AdminContextInterface::class)->getSessionValue('error:message');
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+
+        return $this->injector->getInstance(ErrorNoticeStoreInterface::class)->find((string) $query['id'])?->message;
     }
 }
