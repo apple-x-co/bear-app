@@ -49,7 +49,9 @@ final readonly class AdminAuthorization implements MethodInterceptor
      *
      * リクエストの値は、個人情報やパスワードを含むことがあるので記録しない
      *
-     * @param MethodInvocation<object> $invocation
+     * @param MethodInvocation<T> $invocation
+     *
+     * @template T of object
      */
     private function logDenied(MethodInvocation $invocation, RequiredPermission $requiredPermission): void
     {

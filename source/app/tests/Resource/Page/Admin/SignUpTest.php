@@ -92,6 +92,9 @@ final class SignUpTest extends TestCase
     {
         parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
 
-        return $this->injector->getInstance(ErrorNoticeStoreInterface::class)->find((string) $query['id'])?->message;
+        $id = $query['id'] ?? null;
+        $this->assertIsString($id);
+
+        return $this->injector->getInstance(ErrorNoticeStoreInterface::class)->find($id)?->message;
     }
 }
