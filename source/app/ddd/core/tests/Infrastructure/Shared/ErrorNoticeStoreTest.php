@@ -7,8 +7,10 @@ namespace AppCore\Infrastructure\Shared;
 use AppCore\Domain\ErrorNotice\ErrorNotice;
 use AppCore\Domain\Session\SessionInterface;
 use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+use function array_diff_key;
 use function array_keys;
 use function count;
 use function json_decode;
@@ -111,6 +113,54 @@ final class ErrorNoticeStoreTest extends TestCase
         $this->assertNull($this->store->find($ids[0]));
         $this->assertSame('message1', $this->store->find($ids[1])?->message);
         $this->assertSame('message10', $this->store->find($ids[10])?->message);
+    }
+
+    #[DataProvider('invalidNoticeProvider')]
+    public function testInvalidNoticeIsSkipped(mixed $invalid): void
+    {
+        $valid = ['message' => 'message', 'returnName' => 'Join', 'returnUrl' => '/join', 'createdTimestamp' => time()];
+        $this->session->set('errors', json_encode(['invalid' => $invalid, 'valid' => $valid], JSON_THROW_ON_ERROR));
+
+        $this->assertNull($this->store->find('invalid'));
+        $this->assertSame('message', $this->store->find('valid')?->message);
+
+        $id = $this->store->add(new ErrorNotice('message', 'Join', '/join'));
+
+        $this->assertSame(['valid', $id], array_keys($this->stored()));
+    }
+
+    /** @return iterable<string, array{mixed}> */
+    public static function invalidNoticeProvider(): iterable
+    {
+        $notice = ['message' => 'message', 'returnName' => 'Join', 'returnUrl' => '/join', 'createdTimestamp' => time()];
+
+        yield 'not an array' => ['text'];
+        yield 'null' => [null];
+
+        foreach (array_keys($notice) as $key) {
+            yield $key . ' is missing' => [array_diff_key($notice, [$key => true])];
+            yield $key . ' has a wrong type' => [[$key => []] + $notice];
+        }
+    }
+
+    #[DataProvider('invalidSessionValueProvider')]
+    public function testInvalidSessionValueIsIgnored(string $value): void
+    {
+        $this->session->set('errors', $value);
+
+        $this->assertNull($this->store->find('id'));
+
+        $id = $this->store->add(new ErrorNotice('message', 'Join', '/join'));
+
+        $this->assertNotNull($this->store->find($id));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function invalidSessionValueProvider(): iterable
+    {
+        yield 'broken json' => ['{'];
+        yield 'scalar' => ['1'];
+        yield 'empty' => [''];
     }
 
     private function putNotice(string $id, int $createdTimestamp): void
