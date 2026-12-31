@@ -20,6 +20,7 @@ final class AdminEntityFactory
         int $active,
         string $createdDate,
         string $updatedDate,
+        int $version,
     ): AdminEntity {
         return new AdminEntity(
             $id,
@@ -29,6 +30,7 @@ final class AdminEntityFactory
             $active,
             new DateTimeImmutable($createdDate),
             new DateTimeImmutable($updatedDate),
+            $version,
         );
     }
 }

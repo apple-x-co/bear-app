@@ -6,6 +6,7 @@ CREATE TABLE `admins`
         `display_name` TEXT NOT NULL,
         `active` INTEGER NOT NULL,
         `created_date` TEXT NOT NULL,
-        `updated_date` TEXT NOT NULL
+        `updated_date` TEXT NOT NULL,
+        `version` INTEGER NOT NULL DEFAULT 1
     )
 STRICT;

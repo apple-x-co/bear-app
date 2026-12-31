@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace AppCore\Application\Admin;
 
+use AppCore\Domain\Admin\PasswordResetUrlSignature;
 use AppCore\Domain\Mail\Address;
 use AppCore\Domain\Mail\AddressInterface;
 use AppCore\Domain\Mail\Email;
 use AppCore\Domain\Mail\TransportInterface;
 use AppCore\Domain\SecureRandom\SecureRandomInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
-use AppCore\Domain\UrlSignature\UrlSignature;
 use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
 use AppCore\Infrastructure\Query\AdminQueryInterface;
 use AppCore\Infrastructure\Query\VerificationCodeCommandInterface;
@@ -34,6 +34,7 @@ final readonly class ForgotAdminPasswordUseCase
     ) {
     }
 
+    /** @SuppressWarnings("PHPMD.StaticAccess") */
     public function execute(ForgotAdminPasswordInputData $inputData): ForgotAdminPasswordOutputData
     {
         $expiresAt = (new DateTimeImmutable())->modify('+10 minutes');
@@ -55,9 +56,11 @@ final readonly class ForgotAdminPasswordUseCase
             );
         }
 
-        $urlSignature = new UrlSignature(
+        // 登録されていないアドレスでは、パスワードハッシュの代わりにランダムな値を使う
+        $urlSignature = PasswordResetUrlSignature::issue(
             $expiresAt,
             $inputData->emailAddress,
+            $adminEntity === null ? $this->secureRandom->alphabetNumeric(60) : $adminEntity->password,
         );
         $encrypted = $this->urlSignatureEncrypter->encrypt($urlSignature);
 

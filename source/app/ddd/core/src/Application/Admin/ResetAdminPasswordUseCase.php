@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppCore\Application\Admin;
 
+use AppCore\Domain\Admin\PasswordResetUrlSignature;
 use AppCore\Domain\Hasher\PasswordHasherInterface;
 use AppCore\Domain\Mail\Address;
 use AppCore\Domain\Mail\AddressInterface;
@@ -11,7 +12,8 @@ use AppCore\Domain\Mail\Email;
 use AppCore\Domain\Mail\TransportInterface;
 use AppCore\Domain\UrlSignature\ExpiredSignatureException;
 use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
-use AppCore\Infrastructure\Query\AdminPasswordUpdateInterface;
+use AppCore\Domain\UrlSignature\UsedSignatureException;
+use AppCore\Infrastructure\Query\AdminPasswordResetInterface;
 use AppCore\Infrastructure\Query\AdminQueryInterface;
 use DateTimeImmutable;
 use Ray\Di\Di\Named;
@@ -24,7 +26,7 @@ final readonly class ResetAdminPasswordUseCase
         #[Named('admin')]
         private AddressInterface $adminAddress,
         private AdminQueryInterface $adminQuery,
-        private AdminPasswordUpdateInterface $adminPasswordUpdate,
+        private AdminPasswordResetInterface $adminPasswordReset,
         private PasswordHasherInterface $passwordHasher,
         #[Named('SMTP')]
         private TransportInterface $transport,
@@ -34,7 +36,7 @@ final readonly class ResetAdminPasswordUseCase
 
     public function execute(ResetAdminPasswordInputData $inputData): void
     {
-        $urlSignature = $this->urlSignatureEncrypter->decrypt($inputData->signature);
+        $urlSignature = $this->urlSignatureEncrypter->decrypt($inputData->signature, PasswordResetUrlSignature::class);
         $now = new DateTimeImmutable();
         if ($urlSignature->expiresDate < $now) {
             throw new ExpiredSignatureException();
@@ -45,7 +47,20 @@ final readonly class ResetAdminPasswordUseCase
             return;
         }
 
-        ($this->adminPasswordUpdate)($adminEntity->id, $this->passwordHasher->hash($inputData->password));
+        if (! $urlSignature->matches($adminEntity->password)) {
+            throw new UsedSignatureException();
+        }
+
+        // 確認してから更新するまでの間に、同じ URL の別の送信が先に更新していれば 0 行になる
+        $affectedRows = ($this->adminPasswordReset)(
+            $adminEntity->id,
+            $this->passwordHasher->hash($inputData->password),
+            $adminEntity->version,
+        );
+        if (! $affectedRows->isAffected()) {
+            throw new UsedSignatureException();
+        }
+
         $this->transport->send(
             (new Email())
                 ->setFrom($this->adminAddress)
