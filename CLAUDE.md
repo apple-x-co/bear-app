@@ -73,13 +73,13 @@ bear-app は BEAR.Sunday フレームワークをベースにした DDD + CQRS �
 ### 1. レイヤーの依存関係を守る
 
 ```
-Presentation → Application → Domain
-                      ↓
-               Infrastructure
+Presentation → Application → Domain ← Infrastructure（実装）
+                    │
+                    └→ Infrastructure（Query / Command のインターフェースと Entity だけ）
 ```
 
 - Domain 層は他の層に依存しない
-- Application 層は Domain 層のみに依存
+- Application 層は Domain 層と、Infrastructure 層の Query / Command のインターフェース・Entity に依存してよい。Infrastructure 層の実装クラスには依存しない（[ADR-003](docs/architecture/decisions/003-application-layer-query-dependency.md)）
 - Infrastructure 層は Domain・Application 層のインターフェースを実装
 - Presentation 層はすべての層を利用可能
 
@@ -94,6 +94,8 @@ Presentation → Application → Domain
 - データ更新・削除
 - ビジネスロジックが必要
 - トランザクション管理が必要
+
+書き込みで集約の業務ルールが関わるときは Repository を使い、関わらない単純な書き込みは Command のインターフェースを直接使います（[ADR-003](docs/architecture/decisions/003-application-layer-query-dependency.md)）。
 
 ### 3. アトリビュートの順序
 
