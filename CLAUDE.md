@@ -48,8 +48,12 @@ bear-app は BEAR.Sunday フレームワークをベースにした DDD + CQRS �
   - 場所: `source/app/ddd/core/src/Infrastructure/Query/`
   - SQL: `source/app/var/sql/`
 
-- **Command（書き込み）**: Repository パターン
-  - 場所: `source/app/ddd/core/src/Infrastructure/Persistence/`
+- **Command（書き込み）**: Ray.MediaQuery + SQL ファイル
+  - 場所: `source/app/ddd/core/src/Infrastructure/Query/`
+  - SQL: `source/app/var/sql/`
+  - 集約の業務ルールが関わる書き込みは、Repository を通して Command を呼ぶ
+    - インターフェース: `source/app/ddd/core/src/Domain/`
+    - 実装: `source/app/ddd/core/src/Infrastructure/Persistence/`
 
 ### AOP（アスペクト指向プログラミング）
 
@@ -91,11 +95,10 @@ Presentation → Application → Domain ← Infrastructure（実装）
 - パフォーマンスが重要
 
 **Command（書き込み）を使うべき場合**:
-- データ更新・削除
-- ビジネスロジックが必要
+- データの追加・更新・削除
 - トランザクション管理が必要
 
-書き込みで集約の業務ルールが関わるときは Repository を使い、関わらない単純な書き込みは Command のインターフェースを直接使います（[ADR-003](docs/architecture/decisions/003-application-layer-query-dependency.md)）。
+集約の業務ルールが関わる書き込みは Repository を通し、関わらない単純な書き込みは Command のインターフェースを直接使います（[ADR-003](docs/architecture/decisions/003-application-layer-query-dependency.md)）。
 
 ### 3. アトリビュートの順序
 
