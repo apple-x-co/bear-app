@@ -48,8 +48,12 @@ bear-app は BEAR.Sunday フレームワークをベースにした DDD + CQRS �
   - 場所: `source/app/ddd/core/src/Infrastructure/Query/`
   - SQL: `source/app/var/sql/`
 
-- **Command（書き込み）**: Repository パターン
-  - 場所: `source/app/ddd/core/src/Infrastructure/Persistence/`
+- **Command（書き込み）**: Ray.MediaQuery + SQL ファイル
+  - 場所: `source/app/ddd/core/src/Infrastructure/Query/`
+  - SQL: `source/app/var/sql/`
+  - 集約の業務ルールが関わる書き込みは、Repository を通して Command を呼ぶ
+    - インターフェース: `source/app/ddd/core/src/Domain/`
+    - 実装: `source/app/ddd/core/src/Infrastructure/Persistence/`
 
 ### AOP（アスペクト指向プログラミング）
 
@@ -73,13 +77,13 @@ bear-app は BEAR.Sunday フレームワークをベースにした DDD + CQRS �
 ### 1. レイヤーの依存関係を守る
 
 ```
-Presentation → Application → Domain
-                      ↓
-               Infrastructure
+Presentation → Application → Domain ← Infrastructure（実装）
+                    │
+                    └→ Infrastructure（Query / Command のインターフェースと Entity だけ）
 ```
 
 - Domain 層は他の層に依存しない
-- Application 層は Domain 層のみに依存
+- Application 層は Domain 層と、Infrastructure 層の Query / Command のインターフェース・Entity に依存してよい。Infrastructure 層の実装クラスには依存しない（[ADR-003](docs/architecture/decisions/003-application-layer-query-dependency.md)）
 - Infrastructure 層は Domain・Application 層のインターフェースを実装
 - Presentation 層はすべての層を利用可能
 
@@ -91,9 +95,10 @@ Presentation → Application → Domain
 - パフォーマンスが重要
 
 **Command（書き込み）を使うべき場合**:
-- データ更新・削除
-- ビジネスロジックが必要
+- データの追加・更新・削除
 - トランザクション管理が必要
+
+集約の業務ルールが関わる書き込みは Repository を通し、関わらない単純な書き込みは Command のインターフェースを直接使います（[ADR-003](docs/architecture/decisions/003-application-layer-query-dependency.md)）。
 
 ### 3. アトリビュートの順序
 
