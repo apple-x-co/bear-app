@@ -20,6 +20,7 @@ return [
     'admin.password.updated' => 'パスワードを更新しました',
     'admin.reset_password.decrypt_error' => 'パスワードリセット時にエラーが発生しました',
     'admin.reset_password.expired' => '有効期限が切れました。もう一度やり直してください',
+    'admin.reset_password.used' => 'このURLは使用済みか、無効になっています。もう一度やり直してください',
     'admin.sign_up.decrypt_error' => 'アカウント作成時にエラーが発生しました',
     'admin.sign_up.email_already_exists' => 'このEメールアドレスはすでに登録されています',
     'admin.sign_up.expired' => '有効期限が切れました。もう一度やり直してください',

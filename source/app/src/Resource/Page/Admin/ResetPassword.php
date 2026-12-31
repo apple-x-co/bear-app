@@ -6,14 +6,15 @@ namespace MyVendor\MyProject\Resource\Page\Admin;
 
 use AppCore\Application\Admin\ResetAdminPasswordInputData;
 use AppCore\Application\Admin\ResetAdminPasswordUseCase;
-use AppCore\Application\Admin\VerifyUrlSignatureInputData;
-use AppCore\Application\Admin\VerifyUrlSignatureUseCase;
+use AppCore\Application\Admin\VerifyPasswordResetUrlInputData;
+use AppCore\Application\Admin\VerifyPasswordResetUrlUseCase;
 use AppCore\Domain\Encrypter\EncrypterException;
 use AppCore\Domain\ErrorNotice\ErrorNotice;
 use AppCore\Domain\ErrorNotice\ErrorNoticeStoreInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\ExpiredSignatureException;
 use AppCore\Domain\UrlSignature\InvalidSignatureException;
+use AppCore\Domain\UrlSignature\UsedSignatureException;
 use BEAR\RepositoryModule\Annotation\NoHttpCache;
 use BEAR\Resource\NullRenderer;
 use Koriym\HttpConstants\ResponseHeader;
@@ -26,7 +27,6 @@ use Ray\Di\Di\Named;
 use Ray\InputQuery\Attribute\Input;
 use Ray\WebFormModule\Annotation\FormValidation;
 use Ray\WebFormModule\FormInterface;
-use Throwable;
 
 use function assert;
 
@@ -43,7 +43,7 @@ class ResetPassword extends BaseAdminPage
         private readonly ErrorNoticeStoreInterface $errorNoticeStore,
         #[Named('admin_password_reset_form')]
         protected readonly FormInterface $form,
-        private readonly VerifyUrlSignatureUseCase $verifyUrlSignatureUseCase,
+        private readonly VerifyPasswordResetUrlUseCase $verifyPasswordResetUrlUseCase,
         private readonly ResetAdminPasswordUseCase $resetAdminPasswordUseCase,
     ) {
         $this->body['form'] = $this->form;
@@ -55,12 +55,14 @@ class ResetPassword extends BaseAdminPage
         string $signature,
     ): static {
         try {
-            $this->verifyUrlSignatureUseCase->execute(
-                new VerifyUrlSignatureInputData($signature),
+            $this->verifyPasswordResetUrlUseCase->execute(
+                new VerifyPasswordResetUrlInputData($signature),
             );
         } catch (ExpiredSignatureException) {
             return $this->redirectToError('admin.reset_password.expired');
-        } catch (Throwable) {
+        } catch (UsedSignatureException) {
+            return $this->redirectToError('admin.reset_password.used');
+        } catch (EncrypterException | InvalidSignatureException) {
             return $this->redirectToError('admin.reset_password.decrypt_error');
         }
 
@@ -77,7 +79,7 @@ class ResetPassword extends BaseAdminPage
         #[Input]
         ResetPasswordInput $input,
     ): static {
-        // #[Transactional] の中で catch するが、どの例外も DB を更新する前に投げられるので、途中まで書き込まれることはない
+        // #[Transactional] の中で catch するが、どの例外も DB を更新する前か、更新が 0 行だったときに投げられるので、途中まで書き込まれることはない
         try {
             $this->resetAdminPasswordUseCase->execute(
                 new ResetAdminPasswordInputData(
@@ -87,6 +89,8 @@ class ResetPassword extends BaseAdminPage
             );
         } catch (ExpiredSignatureException) {
             return $this->redirectToError('admin.reset_password.expired');
+        } catch (UsedSignatureException) {
+            return $this->redirectToError('admin.reset_password.used');
         } catch (EncrypterException | InvalidSignatureException) {
             return $this->redirectToError('admin.reset_password.decrypt_error');
         }

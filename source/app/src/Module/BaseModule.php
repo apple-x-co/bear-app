@@ -232,6 +232,7 @@ final class BaseModule extends AbstractModule
         $this->bind(AdminUseCase\SendAdminSignUpCodeUseCase::class)->in(Scope::SINGLETON);
         $this->bind(AdminUseCase\UpdateAdminPasswordUseCase::class)->in(Scope::SINGLETON);
         $this->bind(AdminUseCase\VerifyAdminEmailUseCase::class)->in(Scope::SINGLETON);
+        $this->bind(AdminUseCase\VerifyPasswordResetUrlUseCase::class)->in(Scope::SINGLETON);
         $this->bind(AdminUseCase\VerifyUrlSignatureUseCase::class)->in(Scope::SINGLETON);
 
         $this->bind(CommandUseCase\ImportBadPasswordUseCase::class)->in(Scope::SINGLETON);

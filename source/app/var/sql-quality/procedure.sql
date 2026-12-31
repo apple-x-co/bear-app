@@ -9,13 +9,14 @@ BEGIN
 
     -- Insert 1000 admins
     WHILE i <= 1000 DO
-        INSERT INTO `admins` (`username`, `password`, `display_name`, `active`, `created_date`, `updated_date`)
+        INSERT INTO `admins` (`username`, `password`, `display_name`, `active`, `created_date`, `updated_date`, `version`)
         VALUES (CONCAT('User ', i),
                 'password',
                 CONCAT('user', i),
                 IF(i % 10 = 0, 0, 1),
                 NOW() - INTERVAL FLOOR(RAND() * 365) DAY,
-                NOW() - INTERVAL FLOOR(RAND() * 365) DAY);
+                NOW() - INTERVAL FLOOR(RAND() * 365) DAY,
+                1);
         SET i = i + 1;
     END WHILE;
 

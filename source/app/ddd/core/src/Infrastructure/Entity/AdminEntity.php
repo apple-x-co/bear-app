@@ -17,6 +17,7 @@ final readonly class AdminEntity
         public int $active,
         public DateTimeImmutable $createdDate,
         public DateTimeImmutable $updatedDate,
+        public int $version,
     ) {
     }
 }

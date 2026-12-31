@@ -7,6 +7,7 @@ CREATE TABLE `admins`
     `active`       SMALLINT UNSIGNED               NOT NULL COMMENT 'アクティブ',
     `created_date` DATETIME                        NOT NULL COMMENT '作成日時',
     `updated_date` DATETIME                        NOT NULL COMMENT '更新日時',
+    `version`      INTEGER UNSIGNED DEFAULT 1      NOT NULL COMMENT 'バージョン（楽観ロック用。更新のたびに 1 増やす）',
     PRIMARY KEY (`id`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
