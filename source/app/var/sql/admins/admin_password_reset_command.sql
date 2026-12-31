@@ -1,4 +1,4 @@
-/* admin_password_reset */
+/* admin_password_reset_command */
 UPDATE `admins`
    SET `password` = :password,
        `updated_date` = now(),

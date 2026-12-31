@@ -13,7 +13,7 @@ use AppCore\Domain\Mail\TransportInterface;
 use AppCore\Domain\UrlSignature\ExpiredSignatureException;
 use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
 use AppCore\Domain\UrlSignature\UsedSignatureException;
-use AppCore\Infrastructure\Query\AdminPasswordResetInterface;
+use AppCore\Infrastructure\Query\AdminPasswordResetCommandInterface;
 use AppCore\Infrastructure\Query\AdminQueryInterface;
 use DateTimeImmutable;
 use Ray\Di\Di\Named;
@@ -26,7 +26,7 @@ final readonly class ResetAdminPasswordUseCase
         #[Named('admin')]
         private AddressInterface $adminAddress,
         private AdminQueryInterface $adminQuery,
-        private AdminPasswordResetInterface $adminPasswordReset,
+        private AdminPasswordResetCommandInterface $adminPasswordReset,
         private PasswordHasherInterface $passwordHasher,
         #[Named('SMTP')]
         private TransportInterface $transport,

@@ -27,7 +27,6 @@ use Ray\Di\Di\Named;
 use Ray\InputQuery\Attribute\Input;
 use Ray\WebFormModule\Annotation\FormValidation;
 use Ray\WebFormModule\FormInterface;
-use Throwable;
 
 use function assert;
 
@@ -63,7 +62,7 @@ class ResetPassword extends BaseAdminPage
             return $this->redirectToError('admin.reset_password.expired');
         } catch (UsedSignatureException) {
             return $this->redirectToError('admin.reset_password.used');
-        } catch (Throwable) {
+        } catch (EncrypterException | InvalidSignatureException) {
             return $this->redirectToError('admin.reset_password.decrypt_error');
         }
 

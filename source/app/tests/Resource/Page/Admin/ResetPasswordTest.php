@@ -16,7 +16,7 @@ use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\UrlSignature;
 use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
 use AppCore\Infrastructure\Entity\AdminEntity;
-use AppCore\Infrastructure\Query\AdminPasswordResetInterface;
+use AppCore\Infrastructure\Query\AdminPasswordResetCommandInterface;
 use AppCore\Infrastructure\Query\AdminQueryInterface;
 use BEAR\Resource\ResourceInterface;
 use DateTimeImmutable;
@@ -27,6 +27,7 @@ use PHPUnit\Framework\TestCase;
 use Ray\Di\InjectorInterface;
 use Ray\MediaQuery\Result\AffectedRows;
 use Ray\WebFormModule\FormInterface;
+use RuntimeException;
 
 use function parse_str;
 use function parse_url;
@@ -98,11 +99,30 @@ final class ResetPasswordTest extends TestCase
         $this->assertSame('admin.reset_password.used', $this->errorMessage($ro->headers['Location']));
     }
 
+    /** DB の障害は、署名のエラーとして扱わずにそのまま投げる（ログに残し、サーバーエラーにするため） */
+    public function testOnGetDoesNotHideDatabaseFailure(): void
+    {
+        $adminQuery = $this->createStub(AdminQueryInterface::class);
+        $adminQuery->method('itemByEmailAddress')->willThrowException(new RuntimeException('DB is down'));
+        $page = new ResetPassword(
+            $this->injector->getInstance(AdminUriBuilderInterface::class),
+            $this->injector->getInstance(ErrorNoticeStoreInterface::class),
+            $this->injector->getInstance(FormInterface::class, 'admin_password_reset_form'),
+            new VerifyPasswordResetUrlUseCase($adminQuery, $this->injector->getInstance(UrlSignatureEncrypterInterface::class)),
+            $this->injector->getInstance(ResetAdminPasswordUseCase::class),
+        );
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('DB is down');
+
+        $page->onGet($this->signature());
+    }
+
     public function testOnPostWithValidSignature(): void
     {
         $transport = $this->createMock(TransportInterface::class);
         $transport->expects($this->once())->method('send');
-        $reset = $this->createMock(AdminPasswordResetInterface::class);
+        $reset = $this->createMock(AdminPasswordResetCommandInterface::class);
         $reset->expects($this->once())
             ->method('__invoke')
             ->with(1, $this->anything(), 3)
@@ -125,7 +145,7 @@ final class ResetPasswordTest extends TestCase
     /** 確認した後に、同時に送信された別のリクエストが先に更新したとき */
     public function testOnPostWhenAnotherRequestUpdatedFirst(): void
     {
-        $reset = $this->createStub(AdminPasswordResetInterface::class);
+        $reset = $this->createStub(AdminPasswordResetCommandInterface::class);
         $reset->method('__invoke')->willReturn(new AffectedRows(0));
 
         $ro = $this->page($this->admin(self::CURRENT_HASH), $reset)->onPost($this->input($this->signature()));
@@ -169,13 +189,13 @@ final class ResetPasswordTest extends TestCase
      */
     private function page(
         AdminEntity|null $admin = null,
-        AdminPasswordResetInterface|null $reset = null,
+        AdminPasswordResetCommandInterface|null $reset = null,
         TransportInterface|null $transport = null,
     ): ResetPassword {
         $adminQuery = $this->createStub(AdminQueryInterface::class);
         $adminQuery->method('itemByEmailAddress')->willReturn($admin);
         if ($reset === null) {
-            $reset = $this->createMock(AdminPasswordResetInterface::class);
+            $reset = $this->createMock(AdminPasswordResetCommandInterface::class);
             $reset->expects($this->never())->method('__invoke');
         }
 

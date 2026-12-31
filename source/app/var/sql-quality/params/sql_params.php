@@ -55,7 +55,7 @@ return [
     'admins/admin_item_by_username.sql' => [
         'username' => 'Test Name',
     ],
-    'admins/admin_password_reset.sql' => [
+    'admins/admin_password_reset_command.sql' => [
         'password' => 'password123',
         'id' => 1,
         'version' => 1,
