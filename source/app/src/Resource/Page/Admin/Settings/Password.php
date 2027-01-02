@@ -56,8 +56,8 @@ class Password extends BaseAdminPage
         return $this;
     }
 
-    #[FormValidation]
     #[AdminGuard]
+    #[FormValidation]
     #[AdminPasswordProtect]
     #[AdminActivityLog(AdminActivity::PasswordUpdate)]
     public function onPost(

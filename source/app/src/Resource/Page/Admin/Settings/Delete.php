@@ -48,8 +48,8 @@ class Delete extends BaseAdminPage
     }
 
     /** @SuppressWarnings("PHPMD.UnusedFormalParameter") */
-    #[FormValidation]
     #[AdminGuard]
+    #[FormValidation]
     #[AdminActivityLog(AdminActivity::Delete)]
     #[Transactional]
     #[AdminLogout]

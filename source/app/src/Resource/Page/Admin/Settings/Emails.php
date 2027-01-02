@@ -67,8 +67,9 @@ class Emails extends BaseAdminPage
         return $this;
     }
 
-    #[FormValidation]
+    /** onPostValidationFailed() でも管理者の情報を読み込むので、入力チェックより先にログインを確認する */
     #[AdminGuard]
+    #[FormValidation]
     #[AdminActivityLog(AdminActivity::EmailAdd)]
     #[Transactional]
     public function onPost(
