@@ -77,6 +77,9 @@ return [
     'admins/admin_permission_by_admin_id.sql' => [
         'adminId' => 1,
     ],
+    'admins/admin_remember_delete_by_admin_id.sql' => [
+        'adminId' => 1,
+    ],
     'admins/admin_update.sql' => [
         'username' => 'Test Name',
         'displayName' => 'Test Name',

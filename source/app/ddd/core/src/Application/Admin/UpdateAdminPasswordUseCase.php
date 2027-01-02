@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AppCore\Application\Admin;
 
+use AppCore\Domain\Admin\AdminPasswordUpdaterInterface;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
 use AppCore\Domain\Hasher\PasswordHasherInterface;
 use AppCore\Domain\LoggerInterface;
@@ -11,7 +12,6 @@ use AppCore\Domain\Mail\Address;
 use AppCore\Domain\Mail\AddressInterface;
 use AppCore\Domain\Mail\Email;
 use AppCore\Domain\Mail\TransportInterface;
-use AppCore\Infrastructure\Query\AdminPasswordUpdateInterface;
 use Ray\Di\Di\Named;
 use Throwable;
 
@@ -20,8 +20,8 @@ final readonly class UpdateAdminPasswordUseCase
     public function __construct(
         #[Named('admin')]
         private AddressInterface $adminAddress,
+        private AdminPasswordUpdaterInterface $adminPasswordUpdater,
         private AdminRepositoryInterface $adminRepository,
-        private AdminPasswordUpdateInterface $adminPasswordUpdate,
         private PasswordHasherInterface $passwordHasher,
         #[Named('admin')]
         private LoggerInterface $logger,
@@ -32,7 +32,8 @@ final readonly class UpdateAdminPasswordUseCase
 
     public function execute(UpdateAdminPasswordInputData $inputData): void
     {
-        ($this->adminPasswordUpdate)(
+        // 操作している本人の端末の Remember me も無効になる。本人のログイン中のセッションはそのまま続く
+        $this->adminPasswordUpdater->update(
             $inputData->adminId,
             $this->passwordHasher->hash($inputData->password),
         );
