@@ -32,7 +32,7 @@ final readonly class UpdateAdminPasswordUseCase
 
     public function execute(UpdateAdminPasswordInputData $inputData): void
     {
-        // 操作している本人の端末の Remember me も無効になる。本人のログイン中のセッションはそのまま続く
+        // 操作している本人の端末の Remember me も無効になる。ログイン中のセッションもすべて無効になるので、本人のセッションを続けるには呼び出し側でログインし直す
         $this->adminPasswordUpdater->update(
             $inputData->adminId,
             $this->passwordHasher->hash($inputData->password),

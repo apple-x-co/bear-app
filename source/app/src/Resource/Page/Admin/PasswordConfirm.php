@@ -33,8 +33,8 @@ class PasswordConfirm extends BaseAdminPage
     }
 
     /** @SuppressWarnings("PHPMD.UnusedFormalParameter") */
-    #[FormValidation]
     #[AdminGuard]
+    #[FormValidation]
     #[AdminVerifyPassword]
     public function onPost(
         #[Input]

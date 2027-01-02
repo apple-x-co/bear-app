@@ -184,8 +184,8 @@ graph TD;
 * **アトリビュートの位置**: `#[FormValidation]`・`#[CloudflareTurnstile]`・`#[AdminPasswordProtect]` より下、`#[Transactional]` より上に書きます（入力エラーや再確認前のリダイレクトを記録しないため、ロールバックで失敗の記録が消えないため）
 
 ```php
-#[FormValidation]
 #[AdminGuard]
+#[FormValidation]
 #[AdminActivityLog(AdminActivity::Delete)]
 #[Transactional]
 #[AdminLogout]

@@ -56,8 +56,8 @@ class Password extends BaseAdminPage
         return $this;
     }
 
-    #[FormValidation]
     #[AdminGuard]
+    #[FormValidation]
     #[AdminPasswordProtect]
     #[AdminActivityLog(AdminActivity::PasswordUpdate)]
     public function onPost(
@@ -92,6 +92,9 @@ class Password extends BaseAdminPage
                 $input->password,
             ),
         );
+
+        // パスワードが変わるとログイン中のセッションはすべて無効になるので、本人のセッションは新しいパスワードでログインし直して続ける
+        $this->adminAuthenticator->login($userName, $input->password);
 
         $this->renderer = new NullRenderer();
         $this->code = StatusCode::SEE_OTHER;

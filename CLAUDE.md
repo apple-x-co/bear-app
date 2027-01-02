@@ -118,8 +118,8 @@ public function onGet(): static
 * `#[AdminActivityLog]`（管理者の活動ログ）は、`#[FormValidation]`・`#[CloudflareTurnstile]`・`#[AdminPasswordProtect]` より**下**、`#[Transactional]` より**上**に書きます。入力エラーや再確認前のリダイレクトを「成功」と記録しないため、またロールバックで失敗の記録が消えないためです
 
 ```php
-#[FormValidation]
 #[AdminGuard]
+#[FormValidation]
 #[AdminActivityLog(AdminActivity::Delete)]
 #[Transactional]
 #[AdminLogout]

@@ -17,7 +17,7 @@ interface AdminAuthenticatorInterface
 
     public function logout(): void;
 
-    /** ログイン済みか（パスワードでのログインと、Remember me の Cookie からの復帰のどちらも含む） */
+    /** ログイン済みか（パスワードでのログインと、Remember me の Cookie からの復帰のどちらも含む）。ログイン後にパスワードが変わっていれば false */
     public function isValid(): bool;
 
     /** Remember me の Cookie から復帰したか（このセッションではパスワードを入力していない） */
@@ -33,7 +33,7 @@ interface AdminAuthenticatorInterface
     public function getDisplayName(): string|null;
 
     /**
-     * @return array{id?: string, display_name?: string}
+     * @return array{id?: string, display_name?: string, password_fingerprint?: string}
      *
      * @internal
      */
