@@ -39,6 +39,10 @@ final readonly class DeleteAdminUseCase
 
         $admin = $this->adminRepository->findById($inputData->adminId);
         foreach ($admin->emails as $adminEmail) {
+            if ($adminEmail->verifiedDate === null) {
+                continue;
+            }
+
             try {
                 $this->transport->send(
                     (new Email())
