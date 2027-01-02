@@ -6,13 +6,13 @@ namespace AppCore\Application\Admin;
 
 use AppCore\Domain\Admin\Admin;
 use AppCore\Domain\Admin\AdminEmail;
+use AppCore\Domain\Admin\AdminPasswordUpdaterInterface;
 use AppCore\Domain\Admin\AdminRepositoryInterface;
 use AppCore\Domain\Hasher\PasswordHasherInterface;
 use AppCore\Domain\LoggerInterface;
 use AppCore\Domain\Mail\Address;
 use AppCore\Domain\Mail\Email;
 use AppCore\Domain\Mail\TransportInterface;
-use AppCore\Infrastructure\Query\AdminPasswordUpdateInterface;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
@@ -39,8 +39,8 @@ final class UpdateAdminPasswordUseCaseTest extends TestCase
 
         (new UpdateAdminPasswordUseCase(
             new Address('from@example.com'),
+            $this->createStub(AdminPasswordUpdaterInterface::class),
             $adminRepository,
-            $this->createStub(AdminPasswordUpdateInterface::class),
             $this->createStub(PasswordHasherInterface::class),
             $this->createStub(LoggerInterface::class),
             $transport,

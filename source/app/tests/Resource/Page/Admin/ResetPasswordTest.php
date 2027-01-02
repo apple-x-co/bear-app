@@ -18,6 +18,7 @@ use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
 use AppCore\Infrastructure\Entity\AdminVerifiedEmailEntity;
 use AppCore\Infrastructure\Query\AdminPasswordResetCommandInterface;
 use AppCore\Infrastructure\Query\AdminQueryInterface;
+use AppCore\Infrastructure\Query\AdminRememberCommandInterface;
 use BEAR\Resource\ResourceInterface;
 use DateTimeImmutable;
 use MyVendor\MyProject\Injector;
@@ -127,8 +128,10 @@ final class ResetPasswordTest extends TestCase
             ->method('__invoke')
             ->with(1, $this->anything(), 3)
             ->willReturn(new AffectedRows(1));
+        $adminRememberCommand = $this->createMock(AdminRememberCommandInterface::class);
+        $adminRememberCommand->expects($this->once())->method('deleteByAdminId')->with(1);
 
-        $ro = $this->page($this->admin(self::CURRENT_HASH), $reset, $transport)->onPost($this->input($this->signature()));
+        $ro = $this->page($this->admin(self::CURRENT_HASH), $reset, $transport, $adminRememberCommand)->onPost($this->input($this->signature()));
 
         $this->assertSame(303, $ro->code);
         $this->assertSame($this->loginUrl(), $ro->headers['Location']);
@@ -205,6 +208,7 @@ final class ResetPasswordTest extends TestCase
         AdminVerifiedEmailEntity|null $admin = null,
         AdminPasswordResetCommandInterface|null $reset = null,
         TransportInterface|null $transport = null,
+        AdminRememberCommandInterface|null $adminRememberCommand = null,
     ): ResetPassword {
         $adminQuery = $this->createStub(AdminQueryInterface::class);
         $adminQuery->method('itemByVerifiedEmailAddress')->willReturn($admin);
@@ -218,6 +222,11 @@ final class ResetPasswordTest extends TestCase
             $transport->expects($this->never())->method('send');
         }
 
+        if ($adminRememberCommand === null) {
+            $adminRememberCommand = $this->createMock(AdminRememberCommandInterface::class);
+            $adminRememberCommand->expects($this->never())->method('deleteByAdminId');
+        }
+
         $encrypter = $this->injector->getInstance(UrlSignatureEncrypterInterface::class);
 
         $page = new ResetPassword(
@@ -229,6 +238,7 @@ final class ResetPasswordTest extends TestCase
                 $this->injector->getInstance(AddressInterface::class, 'admin'),
                 $adminQuery,
                 $reset,
+                $adminRememberCommand,
                 $this->injector->getInstance(PasswordHasherInterface::class),
                 $transport,
                 $encrypter,

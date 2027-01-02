@@ -15,6 +15,7 @@ use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
 use AppCore\Domain\UrlSignature\UsedSignatureException;
 use AppCore\Infrastructure\Query\AdminPasswordResetCommandInterface;
 use AppCore\Infrastructure\Query\AdminQueryInterface;
+use AppCore\Infrastructure\Query\AdminRememberCommandInterface;
 use DateTimeImmutable;
 use Ray\Di\Di\Named;
 
@@ -27,6 +28,7 @@ final readonly class ResetAdminPasswordUseCase
         private AddressInterface $adminAddress,
         private AdminQueryInterface $adminQuery,
         private AdminPasswordResetCommandInterface $adminPasswordReset,
+        private AdminRememberCommandInterface $adminRememberCommand,
         private PasswordHasherInterface $passwordHasher,
         #[Named('SMTP')]
         private TransportInterface $transport,
@@ -60,6 +62,8 @@ final readonly class ResetAdminPasswordUseCase
         if (! $affectedRows->isAffected()) {
             throw new UsedSignatureException();
         }
+
+        $this->adminRememberCommand->deleteByAdminId($adminEntity->id);
 
         $this->transport->send(
             (new Email())
