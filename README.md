@@ -486,7 +486,7 @@ npm run tailwindcss
 ```bash
 # データベース作成
 mysql -u root -p
-CREATE DATABASE bear_app CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE bear_app CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 GRANT ALL PRIVILEGES ON bear_app.* TO 'your_user'@'localhost';
 
 # スキーマのインポート

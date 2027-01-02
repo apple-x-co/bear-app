@@ -55,6 +55,9 @@ return [
     'admins/admin_item_by_username.sql' => [
         'username' => 'Test Name',
     ],
+    'admins/admin_item_by_verified_email.sql' => [
+        'emailAddress' => 'test@example.com',
+    ],
     'admins/admin_password_reset_command.sql' => [
         'password' => 'password123',
         'id' => 1,

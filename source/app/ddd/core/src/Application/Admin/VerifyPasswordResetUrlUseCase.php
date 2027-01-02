@@ -27,9 +27,13 @@ final readonly class VerifyPasswordResetUrlUseCase
             throw new ExpiredSignatureException();
         }
 
-        // 登録されていないアドレスでもエラーにしない。画面の動きから登録状況が分からないようにする
-        $adminEntity = $this->adminQuery->itemByEmailAddress($urlSignature->address);
-        if ($adminEntity !== null && ! $urlSignature->matches($adminEntity->password)) {
+        // 登録されていないアドレスや未確認のアドレスでもエラーにしない。画面の動きから登録状況が分からないようにする
+        $adminEntity = $this->adminQuery->itemByVerifiedEmailAddress($urlSignature->address);
+        if ($adminEntity === null || $adminEntity->emailAddress !== $urlSignature->address) {
+            return;
+        }
+
+        if (! $urlSignature->matches($adminEntity->password)) {
             throw new UsedSignatureException();
         }
     }
