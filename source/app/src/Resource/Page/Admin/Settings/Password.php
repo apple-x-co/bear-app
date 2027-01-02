@@ -93,6 +93,9 @@ class Password extends BaseAdminPage
             ),
         );
 
+        // パスワードが変わるとログイン中のセッションはすべて無効になるので、本人のセッションは新しいパスワードでログインし直して続ける
+        $this->adminAuthenticator->login($userName, $input->password);
+
         $this->renderer = new NullRenderer();
         $this->code = StatusCode::SEE_OTHER;
         $this->headers = [

@@ -16,6 +16,7 @@ use AppCore\Domain\Hasher\PasswordHasherInterface;
 use Aura\Auth\Adapter\PdoAdapter;
 use Aura\Auth\Auth;
 use Aura\Auth\AuthFactory;
+use Aura\Auth\Exception\PasswordIncorrect;
 use Aura\Auth\Remember\RememberService;
 use Aura\Auth\Status;
 use Aura\Auth\Verifier\PasswordVerifier;
@@ -26,6 +27,8 @@ use SensitiveParameter;
 
 use function array_reduce;
 use function assert;
+use function hash;
+use function hash_equals;
 use function is_array;
 use function is_int;
 use function is_string;
@@ -78,6 +81,7 @@ final class AdminAuthenticator implements AdminAuthenticatorInterface
                 'admins.password',
                 'admins.id', // as UserData[0]
                 'admins.display_name', // as UserData[1]
+                'admins.password AS password_hash', // toUserData() でフィンガープリントに変える
             ],
             self::FROM,
             self::WHERE,
@@ -108,16 +112,79 @@ final class AdminAuthenticator implements AdminAuthenticatorInterface
                 'path' => '/',
                 'user_loader' => static function (string $username) use ($pdo): array|null {
                     $statement = $pdo->prepare(
-                        'SELECT admins.id, admins.display_name FROM ' . self::FROM .
+                        'SELECT admins.id, admins.display_name, admins.password AS password_hash FROM ' . self::FROM .
                         ' WHERE admins.username = :username AND ' . self::WHERE,
                     );
                     $statement->execute(['username' => $username]);
                     $row = $statement->fetch(PDO::FETCH_ASSOC);
 
-                    return is_array($row) ? $row : null;
+                    return is_array($row) ? self::toUserData($row) : null;
                 },
             ],
         );
+    }
+
+    /**
+     * セッションに保存する値を作る
+     *
+     * パスワードが変わったことに気づけるよう、パスワードハッシュのフィンガープリントを持たせる（ハッシュそのものはセッションに残さない）。
+     * admins.version は表示名などの更新でも増えるので使わない
+     *
+     * @param array<array-key, mixed> $row
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function toUserData(array $row): array
+    {
+        $row['password_fingerprint'] = self::fingerprint((string) $row['password_hash']);
+        unset($row['password_hash']);
+
+        return $row;
+    }
+
+    private static function fingerprint(
+        #[SensitiveParameter]
+        string $passwordHash,
+    ): string {
+        return hash('sha256', $passwordHash);
+    }
+
+    /**
+     * ログインした後にパスワードが変わっていないか
+     *
+     * 無効になった管理者・削除申請中の管理者や、フィンガープリントを持たない古いセッションも false になる
+     */
+    private function isPasswordUnchanged(PDO $pdo, Auth $auth): bool
+    {
+        $userData = $auth->getUserData();
+        if (! isset($userData['id'], $userData['password_fingerprint'])) {
+            return false;
+        }
+
+        $statement = $pdo->prepare(
+            'SELECT admins.password FROM ' . self::FROM . ' WHERE admins.id = :id AND ' . self::WHERE,
+        );
+        $statement->execute(['id' => $userData['id']]);
+        $passwordHash = $statement->fetchColumn();
+
+        return is_string($passwordHash)
+            && hash_equals(self::fingerprint($passwordHash), (string) $userData['password_fingerprint']);
+    }
+
+    /** 照合に使った行からフィンガープリントを作るため、LoginService::login() ではなく照合とログインを分けて行う */
+    private function loginWithPassword(
+        PDO $pdo,
+        Auth $auth,
+        RememberService $rememberService,
+        string $username,
+        #[SensitiveParameter]
+        string $password,
+        bool $remember,
+    ): void {
+        $adapter = $this->getAdapter($pdo);
+        [$name, $row] = $adapter->login(['username' => $username, 'password' => $password]);
+        $this->authFactory->newLoginService($adapter, $rememberService)
+            ->forceLogin($auth, $name, self::toUserData($row), Status::VALID, $remember);
     }
 
     /** 記憶しないログインでは、以前のログインで残った Remember me の Cookie とトークンを消す */
@@ -131,14 +198,20 @@ final class AdminAuthenticator implements AdminAuthenticatorInterface
             $pdo = $this->getPdo();
             $auth = $this->authFactory->newInstance();
             $rememberService = $this->getRememberService($pdo);
-            $loginService = $this->authFactory->newLoginService($this->getAdapter($pdo), $rememberService);
-            $loginService->login($auth, ['username' => $username, 'password' => $password]);
+            $this->loginWithPassword($pdo, $auth, $rememberService, $username, $password, false);
             $rememberService->forget($auth);
         } catch (PDOException $e) {
             throw new AuthStorageException('Failed to access the authentication storage', 0, $e);
         }
     }
 
+    /**
+     * 照合してからトークンを保存するまでの間にパスワードが変わると、変更時のトークンの削除から漏れ、
+     * 古いパスワードで発行したトークンが残る。保存した後にもう一度確かめ、変わっていればトークンとセッションを破棄する
+     *
+     * トークンの保存と変更処理の DELETE が重なっても漏れないのは、InnoDB の既定の分離レベル（REPEATABLE READ）では
+     * DELETE のギャップロックにより、同じ username の INSERT が変更の確定まで待たされるため
+     */
     #[Override]
     public function rememberLogin(
         string $username,
@@ -149,8 +222,13 @@ final class AdminAuthenticator implements AdminAuthenticatorInterface
             $pdo = $this->getPdo();
             $auth = $this->authFactory->newInstance();
             $rememberService = $this->getRememberService($pdo);
-            $loginService = $this->authFactory->newLoginService($this->getAdapter($pdo), $rememberService);
-            $loginService->login($auth, ['username' => $username, 'password' => $password, 'remember' => true]);
+            $this->loginWithPassword($pdo, $auth, $rememberService, $username, $password, true);
+            if (! $this->isPasswordUnchanged($pdo, $auth)) {
+                $rememberService->forget($auth);
+                $this->authFactory->newLogoutService()->forceLogout($auth);
+
+                throw new PasswordIncorrect();
+            }
         } catch (PDOException $e) {
             throw new AuthStorageException('Failed to access the authentication storage', 0, $e);
         }
@@ -198,6 +276,9 @@ final class AdminAuthenticator implements AdminAuthenticatorInterface
      *
      * Aura.Auth はセッションがタイムアウトすると状態を IDLE / EXPIRED にし、ANON のときしか Cookie から復帰しない。
      * タイムアウト後も復帰できるよう、いったん ANON に戻して復帰を試し、できなければ元の状態に戻す
+     *
+     * ログインした後にパスワードが変わっていれば、セッションを破棄する。
+     * パスワードを変えると発行済みのトークンはすべて消えるので、その後に Cookie から復帰できるのは、変更後に発行したトークンだけ
      */
     private function resume(): Auth
     {
@@ -220,6 +301,11 @@ final class AdminAuthenticator implements AdminAuthenticatorInterface
             $rememberService,
         );
         $resumeService->resume($auth);
+
+        if (($auth->isValid() || $auth->isRemembered()) && ! $this->isPasswordUnchanged($pdo, $auth)) {
+            $this->authFactory->newLogoutService()->forceLogout($auth);
+            $rememberService->resume($auth);
+        }
 
         if ($auth->isIdle() || $auth->isExpired()) {
             $timeoutStatus = $auth->getStatus();
