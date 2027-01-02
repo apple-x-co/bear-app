@@ -7,9 +7,7 @@ namespace AppCore\Infrastructure\Shared;
 use AppCore\Domain\AdminPermission\AdminPermissionRepositoryInterface;
 use AppCore\Domain\Hasher\PasswordHasher;
 use Aura\Auth\AuthFactory;
-use Aura\Auth\Exception\PasswordIncorrect;
 use Aura\Auth\Phpfunc;
-use Aura\Auth\Remember\PdoRememberStorage;
 use Aura\Auth\Session\SegmentInterface;
 use Aura\Auth\Session\SessionInterface;
 use Aura\Auth\Token\SplitToken;
@@ -114,28 +112,33 @@ final class AdminAuthenticatorTest extends TestCase
         $this->assertFalse($this->device($segment, $cookie)->isValid());
     }
 
-    /** セッション ID の再生成は、パスワードの照合とトークンの保存の間に行われるので、そこでパスワードを変える */
-    public function testRememberLoginFailsWhenPasswordIsChangedBeforeTokenIsSaved(): void
+    /** 変更時のトークンの削除から漏れても、発行したときとパスワードが違えば復帰できない */
+    public function testTokenIssuedWithOldPasswordCannotResume(): void
     {
-        $segment = $this->segment();
+        $cookie = [self::REMEMBER_COOKIE => $this->issueRememberToken()];
+        $this->updatePassword();
 
-        try {
-            $this->device($segment, [], $this->changePassword(...))->rememberLogin('admin1', 'old-password');
-            $this->fail('PasswordIncorrect was not thrown');
-        } catch (PasswordIncorrect) {
-            $this->assertSame(0, (int) $this->pdo->query('SELECT COUNT(*) FROM `admin_remembers`')->fetchColumn());
-            $this->assertNull($this->device($segment)->getUserId());
-            $this->assertFalse($this->device($segment)->isValid());
-        }
+        $this->assertFalse($this->device($this->segment(), $cookie)->isValid());
+        $this->assertSame(0, $this->countTokens());
     }
 
-    public function testRememberLoginKeepsToken(): void
+    /** セッション ID の再生成は、パスワードの照合とトークンの保存の間に行われるので、そこでパスワードを変える */
+    public function testTokenSavedAfterPasswordIsChangedCannotResume(): void
     {
         $segment = $this->segment();
-        $this->device($segment)->rememberLogin('admin1', 'old-password');
+        $cookie = [self::REMEMBER_COOKIE => $this->issueRememberToken($segment, $this->changePassword(...))];
+        $this->assertSame(1, $this->countTokens());
 
-        $this->assertSame(1, (int) $this->pdo->query('SELECT COUNT(*) FROM `admin_remembers`')->fetchColumn());
-        $this->assertTrue($this->device($segment)->isValid());
+        $this->assertFalse($this->device($segment, $cookie)->isValid());
+        $this->assertSame(0, $this->countTokens());
+    }
+
+    public function testTokenWithoutFingerprintCannotResume(): void
+    {
+        $cookie = [self::REMEMBER_COOKIE => $this->issueRememberToken()];
+        $this->pdo->exec("UPDATE `admin_remembers` SET `userdata` = '{\"id\":1,\"display_name\":\"Admin1\"}'");
+
+        $this->assertFalse($this->device($this->segment(), $cookie)->isValid());
     }
 
     public function testPasswordHashIsNotStoredInSession(): void
@@ -152,8 +155,18 @@ final class AdminAuthenticatorTest extends TestCase
     /** パスワードの変更・リセットと同じく、Remember me のトークンも消す */
     private function changePassword(): void
     {
-        $this->pdo->prepare('UPDATE `admins` SET `password` = :password')->execute(['password' => $this->hash('new-password')]);
+        $this->updatePassword();
         $this->pdo->exec('DELETE FROM `admin_remembers`');
+    }
+
+    private function updatePassword(): void
+    {
+        $this->pdo->prepare('UPDATE `admins` SET `password` = :password')->execute(['password' => $this->hash('new-password')]);
+    }
+
+    private function countTokens(): int
+    {
+        return (int) $this->pdo->query('SELECT COUNT(*) FROM `admin_remembers`')->fetchColumn();
     }
 
     private function hash(string $password): string
@@ -161,15 +174,22 @@ final class AdminAuthenticatorTest extends TestCase
         return password_hash($password, PASSWORD_BCRYPT, ['cost' => 4]);
     }
 
-    private function issueRememberToken(): string
+    /**
+     * Remember me でログインし、発行されたトークンの Cookie の値を返す
+     *
+     * setcookie() で送られた値は読めないので、バリデーターだけを差し替える
+     *
+     * @param Closure(): void|null $onRegenerateId
+     */
+    private function issueRememberToken(SegmentInterface|null $segment = null, Closure|null $onRegenerateId = null): string
     {
-        $token = new SplitToken(new Phpfunc());
-        $selector = $token->newSelector();
-        $validator = $token->newValidator();
-        (new PdoRememberStorage($this->pdo, 'admin_remembers'))
-            ->create($selector, $token->hash($validator), 'admin1', [], 2000000000);
+        $this->device($segment ?? $this->segment(), [], $onRegenerateId)->rememberLogin('admin1', 'old-password');
 
-        return $token->makeValue($selector, $validator);
+        $token = new SplitToken(new Phpfunc());
+        $validator = $token->newValidator();
+        $this->pdo->prepare('UPDATE `admin_remembers` SET `hashed_validator` = :hash')->execute(['hash' => $token->hash($validator)]);
+
+        return $token->makeValue((string) $this->pdo->query('SELECT `selector` FROM `admin_remembers`')->fetchColumn(), $validator);
     }
 
     /**
