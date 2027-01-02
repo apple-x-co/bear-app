@@ -42,8 +42,8 @@ final readonly class ResetAdminPasswordUseCase
             throw new ExpiredSignatureException();
         }
 
-        $adminEntity = $this->adminQuery->itemByEmailAddress($urlSignature->address);
-        if ($adminEntity === null) {
+        $adminEntity = $this->adminQuery->itemByVerifiedEmailAddress($urlSignature->address);
+        if ($adminEntity === null || $adminEntity->emailAddress !== $urlSignature->address) {
             return;
         }
 

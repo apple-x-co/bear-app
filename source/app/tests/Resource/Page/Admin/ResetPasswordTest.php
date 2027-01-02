@@ -15,7 +15,7 @@ use AppCore\Domain\Mail\TransportInterface;
 use AppCore\Domain\Uri\AdminUriBuilderInterface;
 use AppCore\Domain\UrlSignature\UrlSignature;
 use AppCore\Domain\UrlSignature\UrlSignatureEncrypterInterface;
-use AppCore\Infrastructure\Entity\AdminEntity;
+use AppCore\Infrastructure\Entity\AdminVerifiedEmailEntity;
 use AppCore\Infrastructure\Query\AdminPasswordResetCommandInterface;
 use AppCore\Infrastructure\Query\AdminQueryInterface;
 use BEAR\Resource\ResourceInterface;
@@ -103,7 +103,7 @@ final class ResetPasswordTest extends TestCase
     public function testOnGetDoesNotHideDatabaseFailure(): void
     {
         $adminQuery = $this->createStub(AdminQueryInterface::class);
-        $adminQuery->method('itemByEmailAddress')->willThrowException(new RuntimeException('DB is down'));
+        $adminQuery->method('itemByVerifiedEmailAddress')->willThrowException(new RuntimeException('DB is down'));
         $page = new ResetPassword(
             $this->injector->getInstance(AdminUriBuilderInterface::class),
             $this->injector->getInstance(ErrorNoticeStoreInterface::class),
@@ -154,12 +154,26 @@ final class ResetPasswordTest extends TestCase
         $this->assertSame('admin.reset_password.used', $this->errorMessage($ro->headers['Location']));
     }
 
-    /** 登録のないアドレスでも、登録のあるアドレスと同じ動きにする */
+    /** 登録のないアドレスや未確認のアドレスでも、登録のあるアドレスと同じ動きにする */
     public function testUnregisteredAddressBehavesLikeRegistered(): void
     {
         $this->assertSame(200, $this->page(null)->onGet($this->signature())->code);
 
         $ro = $this->page(null)->onPost($this->input($this->signature()));
+
+        $this->assertSame(303, $ro->code);
+        $this->assertSame($this->loginUrl(), $ro->headers['Location']);
+    }
+
+    /** DB の照合順序で、アクセント記号だけが違うアドレス（á と a）の管理者が見つかっても、登録のないアドレスと同じ動きにする */
+    public function testLookalikeAddressBehavesLikeUnregistered(): void
+    {
+        $this->assertSame(
+            200,
+            $this->page($this->admin('changed-hash', 'admin@exámple.com'))->onGet($this->signature())->code,
+        );
+
+        $ro = $this->page($this->admin(self::CURRENT_HASH, 'admin@exámple.com'))->onPost($this->input($this->signature()));
 
         $this->assertSame(303, $ro->code);
         $this->assertSame($this->loginUrl(), $ro->headers['Location']);
@@ -188,12 +202,12 @@ final class ResetPasswordTest extends TestCase
      * #[Transactional] を飛ばして、署名の扱いだけを確かめるため。DB とメールは差し替え、指定しなければ呼ばれないことを確かめる
      */
     private function page(
-        AdminEntity|null $admin = null,
+        AdminVerifiedEmailEntity|null $admin = null,
         AdminPasswordResetCommandInterface|null $reset = null,
         TransportInterface|null $transport = null,
     ): ResetPassword {
         $adminQuery = $this->createStub(AdminQueryInterface::class);
-        $adminQuery->method('itemByEmailAddress')->willReturn($admin);
+        $adminQuery->method('itemByVerifiedEmailAddress')->willReturn($admin);
         if ($reset === null) {
             $reset = $this->createMock(AdminPasswordResetCommandInterface::class);
             $reset->expects($this->never())->method('__invoke');
@@ -230,11 +244,9 @@ final class ResetPasswordTest extends TestCase
         return new ResetPasswordInput('new-password', $signature, 'token', null);
     }
 
-    private function admin(string $hashedPassword): AdminEntity
+    private function admin(string $hashedPassword, string $emailAddress = 'admin@example.com'): AdminVerifiedEmailEntity
     {
-        $now = new DateTimeImmutable();
-
-        return new AdminEntity(1, 'admin', $hashedPassword, 'Admin', 1, $now, $now, 3);
+        return new AdminVerifiedEmailEntity(1, $hashedPassword, 'Admin', 3, $emailAddress);
     }
 
     private function signature(): string
